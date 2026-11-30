@@ -1,0 +1,351 @@
+import { indexAt, seekTarget, repeatJump, Loop, Store, Review } from './core.js';
+import { icon } from './icons.js';
+
+/** 首頁夯歌榜用的歌單名稱（songs-src 的 playlist）。 */
+const HOT = '2026年K歌熱門';
+const IG = 'https://www.instagram.com/ssica.ver.94/';
+const aboutMe = () => `<div class="card stack about"><div class="row"><img src="img/walk-1.webp" alt=""><div class="grow"><b>Jessica Jarvis</b><br><span class="muted">@ssica.ver.94</span></div></div><p>用設計與角色陪你把學習變成每天的小冒險。</p><p class="muted">網站建議、合作邀約，歡迎到 IG 私訊我！若內容有侵權疑慮，也請私訊告知，我會盡快處理並下架。</p><a class="pill on" style="justify-self:start" href="${IG}" target="_blank" rel="noopener">追蹤 IG</a></div>`;
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+let storage; try { storage = window.localStorage; } catch { storage = { getItem() {}, setItem() { throw new Error('blocked'); } }; }
+const store = new Store(storage);
+const app = $('#app'), nav = $('#nav'), sheet = $('#sheet');
+let D, songById, leave = null, review = null;
+
+const thumb = s => `https://i.ytimg.com/vi/${s.youtube}/hqdefault.jpg`;
+const songWords = s => [...new Set(s.lines.flatMap(l => l.w))];
+const firstLine = (s, w) => s.lines.findIndex(l => l.w.includes(w));
+const meta = w => D.words[w] || { zh: '', pos: '' };
+let toastTimer;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1800); }
+async function copy(t, msg) {
+  try { await navigator.clipboard.writeText(t); }
+  catch {
+    const ta = Object.assign(document.createElement('textarea'), { value: t }); document.body.append(ta); ta.select();
+    const ok = document.execCommand('copy'); ta.remove(); if (!ok) return toast('這個瀏覽器不能複製');
+  }
+  toast(msg);
+}
+
+// ---- 頁面 ----
+const TABS = [['', 'Home', '首頁', '--yellow'], ['songs', 'Mic', '歌單', '--coral'], ['words', 'Book', '單字本', '--mint'], ['me', 'Person', '個人中心', '--blue']];
+function drawNav(cur) {
+  nav.hidden = cur === null;
+  nav.innerHTML = TABS.map(([p, i, l, c]) => `<a href="#/${p}" aria-label="${l}" style="--c:var(${c})" ${p === cur ? 'aria-current="page"' : ''}>${icon(i, 32)}</a>`).join('');
+}
+const songCard = s => `<a class="card song" href="#/song/${s.id}"><img src="${thumb(s)}" alt="" loading="lazy"><div><b>${esc(s.title)}</b><span class="muted t">${esc(s.artist)} · ${esc(s.level)}</span><p>${esc(s.note)}</p></div></a>`;
+const empty = t => `<div class="empty"><img src="img/walk-1.webp" alt="">${t}</div>`;
+const sec = (t, href) => `<div class="sec"><h2>${t}</h2>${href ? `<a href="${href}" aria-label="${t}：看全部">${icon('Arrow', 12)}</a>` : ''}</div>`;
+
+function home() {
+  drawNav('');
+  const recent = D.songs.filter(s => store.song(s.id).at).sort((a, b) => store.song(b.id).at - store.song(a.id).at);
+  const words = store.saved(), unsure = words.filter(w => !w.known).length, last = recent[0];
+  app.innerHTML = `<div class="page"><div class="row brand"><img src="img/walk-1.webp" alt=""><h1>Slime Booth</h1></div>
+  <p>聽歌培養「外語耳」，選一首歌，開始和韓語培養感情吧！</p>
+  ${sec('夯歌榜', '#/songs')}<div class="hs">${D.songs.filter(s => s.playlist === HOT).map(songCard).join('')}</div>
+  ${sec('主題單字推薦')}<div class="hs">${D.themes.map(t => `<a class="card theme" href="#/theme/${t.id}"><span>${esc(t.title)}</span><span class="ko">${esc(t.words.slice(0, 3).join('、'))}</span><span class="muted">${esc(t.note)}</span></a>`).join('')}</div>
+  ${last ? sec('繼續練') + `<a class="card song" href="#/play/${last.id}/${Math.max(0, store.song(last.id).line)}"><img src="${thumb(last)}" alt=""><div><b>${esc(last.title)}</b><span class="muted t">${esc(last.artist)} · 從第 ${Math.max(0, store.song(last.id).line) + 1} 句繼續</span></div></a>` : ''}
+  ${sec('單字本', '#/words')}<div class="card row">${words.length ? `<a class="grow" href="#/words">存了 ${words.length} 個單字<br><span class="muted">${unsure ? `${unsure} 個還不熟` : '全部記得了'}</span></a><button class="pill on" id="rv">開始複習</button>` : '<span class="muted">練歌時在單字卡上點兩下，單字就會收到這裡。</span>'}</div>
+  ${sec('關於我')}${aboutMe()}</div>`;
+  const b = $('#rv'); if (b) b.onclick = () => startReview(words);
+}
+
+const find = { q: '', list: '', tag: '' };
+function songs() {
+  drawNav('songs');
+  const uniq = f => [...new Set(D.songs.flatMap(f))].filter(Boolean);
+  const opts = (xs, cur) => xs.map(x => `<option value="${esc(x)}"${x === cur ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  app.innerHTML = `<div class="page"><h1>歌單</h1>
+  <label class="search">${icon('Search', 16)}<input type="search" placeholder="搜尋歌名、歌手或單字" aria-label="搜尋歌曲" value="${esc(find.q)}"></label>
+  <div class="selects"><select id="sl" aria-label="歌單"><option value="">全部歌單</option>${opts(uniq(s => [s.playlist]), find.list)}</select>
+  <select id="sg" aria-label="程度或主題"><option value="">全部主題</option><optgroup label="程度">${opts(uniq(s => [s.level]), find.tag)}</optgroup><optgroup label="主題">${opts(uniq(s => s.tags), find.tag)}</optgroup></select></div>
+  <div id="sr" class="stack"></div></div>`;
+  const list = () => {
+    const q = find.q.trim().toLowerCase();
+    const shown = D.songs.filter(s => (!find.list || s.playlist === find.list) && (!find.tag || s.level === find.tag || s.tags.includes(find.tag))
+      && (!q || [s.title, s.artist, s.note, ...s.tags, ...songWords(s).flatMap(w => [w, meta(w).zh])].some(x => x.toLowerCase().includes(q))));
+    $('#sr').innerHTML = shown.map(songCard).join('') || empty('找不到符合的歌。');
+  };
+  $('input').oninput = e => { find.q = e.target.value; list(); };
+  $('#sl').onchange = e => { find.list = e.target.value; list(); };
+  $('#sg').onchange = e => { find.tag = e.target.value; list(); };
+  list();
+}
+
+function themePage(id) {
+  const t = D.themes.find(x => x.id === id); if (!t) return go('#/');
+  drawNav('');
+  const inSongs = D.songs.filter(s => songWords(s).some(w => t.words.includes(w)));
+  app.innerHTML = `<div class="page"><h1>${esc(t.title)}</h1><p>${esc(t.note)}</p>${t.words.map(w => wordRow(w)).join('')}${sec('這些單字出現在')}${inSongs.map(songCard).join('')}</div>`;
+  app.querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
+    const w = b.dataset.w, s = inSongs.find(x => songWords(x).includes(w));
+    wordSheet(w, s.id, firstLine(s, w), true, () => themePage(id));
+  });
+}
+
+const wordRow = (w, extra = '') => { const m = meta(w), r = store.word(w); return `<button class="card row" data-w="${esc(w)}" style="position:relative"><span class="grow"><span class="ko big">${esc(w)}</span><br>${esc(m.zh)}${r?.note ? `<br><span class="note muted">${esc(r.note)}</span>` : ''}</span>${extra || `<span class="muted${r?.saved ? ' mark' : ''}">${esc(m.pos)}</span>`}</button>`; };
+
+function songPage(id) {
+  const s = songById[id]; if (!s) return go('#/songs');
+  drawNav('songs');
+  const ws = songWords(s);
+  app.innerHTML = `<div class="page"><img src="${thumb(s)}" alt="" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;background:var(--soft)">
+  <div><h1 class="ko">${esc(s.title)}</h1><span class="muted">${esc(s.artist)}</span></div><p>${esc(s.note)}</p>
+  <div class="tags"><span class="tag">${esc(s.level)}</span>${s.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+  <a class="pill on" style="justify-content:center;min-height:48px" href="#/play/${s.id}">${icon('Play', 12)}開始練</a>
+  ${sec(`這首歌的單字（${ws.length}）`)}${ws.map(w => wordRow(w)).join('')}</div>`;
+  bindWords(s.id, () => songPage(id));
+}
+function bindWords(songId, redraw) {
+  app.querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
+    const w = b.dataset.w, r = store.word(w), sid = songId || r?.song;
+    wordSheet(w, sid, songId ? firstLine(songById[songId], w) : r?.line ?? 0, true, redraw);
+  });
+}
+
+let query = '';
+function words() {
+  drawNav('words');
+  const all = store.saved();
+  app.innerHTML = `<div class="page"><div class="row"><h1 class="grow">單字本</h1>${all.length ? '<button class="pill on" id="rv">開始複習</button>' : ''}</div>
+  ${all.length ? `<label class="search">${icon('Search', 16)}<input type="search" placeholder="搜尋單字、意思或筆記" aria-label="搜尋單字" value="${esc(query)}"></label><div id="wl" class="stack"></div>` : empty('練歌時在單字卡上點兩下，<br>單字就會收到這裡。')}</div>`;
+  if (!all.length) return;
+  $('#rv').onclick = () => startReview(store.saved());
+  const list = () => {
+    const q = query.trim().toLowerCase();
+    const shown = store.saved().filter(r => [r.w, meta(r.w).zh, r.note].some(x => x.toLowerCase().includes(q)));
+    $('#wl').innerHTML = shown.map(r => wordRow(r.w, `<span class="muted">${r.known ? '記得了' : '還不熟'}</span>`)).join('') || empty('找不到符合的單字。');
+    bindWords(null, words);
+  };
+  $('input').oninput = e => { query = e.target.value; list(); };
+  list();
+}
+
+function startReview(list) { review = new Review(list); go('#/review'); }
+function reviewPage() {
+  drawNav('words');
+  if (!review) return go('#/words');
+  while (review.current && !store.word(review.current)?.saved) review.drop(review.current);
+  const w = review.current;
+  if (!w) {
+    const n = review.unsure.length;
+    app.innerHTML = `<div class="review"><h1>單字複習</h1><div style="margin:auto;text-align:center">${empty(n ? `這一輪 ${review.queue.length} 個單字，還有 ${n} 個不熟。` : '這一輪都記得了！')}<div class="row" style="justify-content:center">${n ? '<button class="pill on" id="ag">再練不熟的</button>' : ''}<button class="pill ${n ? '' : 'on'}" id="dn">完成</button></div></div></div>`;
+    if (n) $('#ag').onclick = () => { review.again(); reviewPage(); };
+    $('#dn').onclick = () => go('#/words');
+    return;
+  }
+  const m = meta(w), r = store.word(w), s = songById[r.song];
+  app.innerHTML = `<div class="review"><div class="row"><h1 class="grow">單字複習</h1><span>${review.pos + 1} / ${review.queue.length}</span></div>
+  <div class="flip" id="fl" role="button" tabindex="0"><span class="front">${esc(w)}</span>${review.flipped ? `<span class="gloss">${esc(m.zh)}</span><span class="muted">${esc(m.pos)}</span>${r.note ? `<span class="note muted">${esc(r.note)}</span>` : ''}${s ? `<button class="pill" id="ls">回到那一句聽</button><span class="muted">${esc(s.title)} · ${esc(s.artist)}</span>` : ''}` : '<span class="muted">點一下看意思</span>'}</div>
+  <div class="two"><button id="no">還不熟</button><button id="ok" class="on">記得了</button></div></div>`;
+  const flip = () => { review.flipped = !review.flipped; reviewPage(); };
+  $('#fl').onclick = flip;
+  $('#fl').onkeydown = e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); flip(); } };
+  if ($('#ls')) $('#ls').onclick = e => { e.stopPropagation(); go(`#/play/${s.id}/${r.line}`); };
+  const ans = k => { store.answered(w, k); review.answer(k); reviewPage(); };
+  $('#no').onclick = () => ans(false); $('#ok').onclick = () => ans(true);
+}
+
+function me() {
+  drawNav('me');
+  const n = D.songs.filter(s => store.song(s.id).at).length;
+  app.innerHTML = `<div class="page"><div class="row brand"><img src="img/walk-1.webp" alt=""><div><h1>個人中心</h1><span class="muted">練過 ${n} 首 · 單字 ${store.saved().length} 個</span></div></div>
+  <div class="card"><p>單字和筆記只存在這支手機的瀏覽器裡。</p><p class="muted">太久沒開，iPhone 可能會清掉。請把網站「加入主畫面」，也可以偶爾備份。</p></div>
+  <div class="tags"><button class="pill" id="ex">備份成檔案</button><label class="pill" tabindex="0">從備份還原<input type="file" id="im" accept="application/json,.json" class="back"></label></div>
+  ${aboutMe()}
+  <div class="card"><p>資料來源</p><p class="muted">影片與字幕由 YouTube 播放。這裡不提供整首歌詞；歌曲與字幕的權利屬於原作者。介面字型：縫合像素字體（SIL OFL 1.1）。</p></div></div>`;
+  $('#ex').onclick = () => {
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([store.export()], { type: 'application/json' })), download: 'SlimeBooth-backup.json' });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  $('#im').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { const c = store.import(await f.text()); me(); toast(`已還原 ${c} 個單字`); } catch { toast('這個檔案不是 Slime Booth 的備份'); }
+  };
+}
+
+// ---- 面板 ----
+let sheetClose = null, sheetFrom = null;
+function openSheet(html, onClose) {
+  sheetFrom = document.activeElement;
+  sheet.innerHTML = `<div role="dialog" aria-modal="true" aria-label="面板">${html}</div>`; sheet.hidden = false; sheetClose = onClose;
+  sheet.onclick = e => { if (e.target === sheet) closeSheet(); };
+  $('.x', sheet).onclick = closeSheet; $('.x', sheet).focus({ preventScroll: true });
+}
+function closeSheet() { if (sheet.hidden) return; sheet.hidden = true; sheet.innerHTML = ''; const f = sheetClose; sheetClose = null; f?.(); if (sheetFrom?.isConnected) sheetFrom.focus({ preventScroll: true }); }
+addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+function wordSheet(w, song, line, listen, onClose) {
+  const m = meta(w), r = store.word(w);
+  openSheet(`<div class="row"><span class="ko big grow">${esc(w)}</span><button class="x" aria-label="關閉">${icon('Close', 18)}</button></div><p>${esc(m.zh)} <span class="muted">· ${esc(m.pos)}</span></p>
+  <textarea placeholder="這個單字的筆記…" aria-label="單字筆記">${esc(r?.note || '')}</textarea>
+  <div class="tags"><button class="pill" id="sv"></button><button class="pill" id="cp">複製單字</button>${listen && songById[song] ? '<button class="pill" id="ls">回到那一句聽</button>' : ''}</div>`, onClose);
+  const label = () => { const on = !!store.word(w)?.saved; $('#sv').textContent = on ? '已收藏' : '收藏單字'; $('#sv').setAttribute('aria-pressed', on); };
+  label();
+  $('#sv').onclick = () => { store.toggle(w, song, line); label(); };
+  $('#cp').onclick = () => copy(w, '已複製單字');
+  $('textarea', sheet).oninput = e => store.setNote(w, e.target.value, song, line);
+  if ($('#ls')) $('#ls').onclick = () => { sheetClose = null; closeSheet(); go(`#/play/${song}/${line}`); };
+}
+
+// ---- 播放頁 ----
+let ytReady;
+function loadYT() {
+  return ytReady ??= new Promise((ok, no) => {
+    window.onYouTubeIframeAPIReady = () => ok(window.YT);
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { ytReady = undefined; s.remove(); no(new Error('YouTube 載入失敗')); };
+    document.head.append(s);
+  });
+}
+const SPEEDS = [1, 0.75, 0.5];
+
+function play(id, start) {
+  const s = songById[id]; if (!s) return go('#/songs');
+  drawNav(null);
+  const L = s.lines, loop = new Loop(), keyAt = new Map(s.keys.flatMap(k => k.lines.map(n => [n, k])));
+  let yt = null, time = 0, playing = false, lastSeek = 0, speed = 0, all = false, shown = -2, dragTo = null, dead = false, tick;
+  const startAt = Number.isInteger(start) && start >= 0 && start < L.length ? start : null;
+  if (startAt !== null) time = seekTarget(L, startAt);
+  app.innerHTML = `<div class="player"><div class="frame"><div class="vid"><div id="yt"></div></div><div class="info"><div class="row"><span class="grow t">${esc(s.title)}</span><span id="cnt"></span></div><div class="muted t">${esc(s.artist)}</div>
+  <div class="track" id="tr" role="slider" tabindex="0" aria-label="歌曲進度" aria-valuemin="1" aria-valuemax="${L.length}"><canvas></canvas><img src="img/walk-1.webp" alt=""></div></div></div>
+  <div class="err" id="err" hidden></div>${s.subs && s.subs !== 'official' ? `<p class="subs">${s.subs === 'auto' ? '這首只有自動字幕，可能不準' : '這首沒有韓文字幕'}，請專心聽，跟著單字卡練。</p>` : ''}<div class="stage" id="st"></div>
+  <div class="keys"><button class="key" id="kv" aria-label="速度">1x</button><button class="key" id="kl" aria-label="整首單字" aria-pressed="false">${icon('Lines', 22)}</button><button class="key" id="kn" aria-label="歌曲筆記">${icon('Notebook', 24)}</button><button class="key" id="kr" aria-label="單句重複" aria-pressed="false">${icon('RepeatOne', 26)}</button><button class="key" id="ka" aria-label="區間重播" aria-pressed="false">AB</button></div>
+  <div class="trans"><button id="pv" aria-label="前一句">${icon('Previous', 30)}</button><button id="pp" class="play" aria-label="播放">${icon('Play', 22)}</button><button id="nx" aria-label="後一句">${icon('Next', 30)}</button></div></div>`;
+  const st = $('#st'), tr = $('#tr'), cv = $('canvas', tr), slime = $('img', tr);
+
+  const cur = () => { if (loop.one >= 0) return loop.one; const i = indexAt(L, time), r = loop.range; return r ? Math.min(r[1], Math.max(r[0], i)) : i; };
+  const seek = t => { lastSeek = performance.now(); time = t; yt?.seekTo(t, true); };
+  const goLine = i => { i = Math.max(0, Math.min(L.length - 1, i)); loop.moved(i); seek(seekTarget(L, i)); yt?.playVideo(); draw(); };
+
+  const card = w => `<button class="w${store.word(w)?.saved ? ' saved' : ''}" data-c="${esc(w)}"><span class="ko">${esc(w)}</span>${esc(meta(w).zh)}</button>`;
+  function stage() {
+    const i = cur();
+    if (all) {
+      st.innerHTML = `<div class="linelist" style="margin:0">${L.map((l, n) => l.w.length || keyAt.has(n) ? `<button data-l="${n}" class="${n === i ? 'cur' : ''}"><span>${n + 1}</span><span class="ko">${esc(l.w.join('、') || keyAt.get(n).title)}</span></button>` : '').join('')}</div>`;
+      $('.cur', st)?.scrollIntoView({ block: 'center' });
+      st.querySelectorAll('[data-l]').forEach(b => b.onclick = () => goLine(+b.dataset.l));
+      return;
+    }
+    if (i < 0) { st.innerHTML = `<div style="text-align:center" class="muted">按下播放，單字會跟著歌出現。<br>歌詞請看影片的韓文字幕；沒出現的話，按影片裡的 CC。</div>`; return; }
+    const k = keyAt.get(i), ws = L[i].w;
+    st.innerHTML = `<div>${k ? `<div class="keyline"><span class="ko">${esc(k.title)}</span><p class="note card">${esc(k.note)}</p></div>` : ''}${ws.length ? `<div class="words">${ws.map(card).join('')}</div>` : k ? '' : '<p class="muted" style="text-align:center">這一句沒有單字卡，看字幕跟著唱吧。</p>'}</div>`;
+    st.scrollTop = 0;
+    st.querySelectorAll('[data-c]').forEach(bindCard);
+  }
+  // 點一下開面板，兩下收藏。
+  function bindCard(b) {
+    let timer = 0; const w = b.dataset.c, line = cur();
+    b.onclick = e => {
+      if (timer) { clearTimeout(timer); timer = 0; const on = store.toggle(w, s.id, line); b.classList.toggle('saved', on); toast(on ? '已收藏' : '已取消收藏'); return; }
+      const open = () => { timer = 0; if (!dead) wordSheet(w, s.id, line, false, () => { if (!dead) stage(); }); };
+      if (e.detail === 0) open(); else timer = setTimeout(open, 280); // 鍵盤操作直接開
+    };
+  }
+  let frame = 0;
+  function track(i) {
+    const W = tr.clientWidth, H = tr.clientHeight; if (!W) return;
+    const dpr = devicePixelRatio || 1, c = cv.getContext('2d');
+    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const X = n => 22 + (W - 44) * n / Math.max(1, L.length - 1), here = X(Math.max(0, i)), m = loop.marked;
+    for (let x = 0; x + 4 <= W; x += 8) {
+      const inR = m && x + 4 >= X(m[0]) - 4 && x <= X(m[1]) + 4;
+      c.fillStyle = inR ? '#ee9a86' : x <= here ? '#141416' : '#c3c4c8'; c.fillRect(x, H - 5, 4, 4);
+    }
+    slime.style.transform = `translateX(${here - 22}px)`;
+  }
+  function draw(force) {
+    const i = dragTo ?? cur(), m = loop.marked;
+    $('#cnt').textContent = `${Math.max(0, i + 1)} / ${L.length}`;
+    tr.setAttribute('aria-valuenow', Math.max(1, i + 1)); tr.setAttribute('aria-valuetext', `第 ${Math.max(1, i + 1)} 句`);
+    track(i);
+    $('#kr').setAttribute('aria-pressed', loop.one >= 0); $('#ka').setAttribute('aria-pressed', !!m); $('#ka').textContent = m && loop.b < 0 ? 'A_' : 'AB';
+    const now = cur();
+    if (now !== shown || force) {
+      const moved = now !== shown; shown = now;
+      if (!all || force) stage(); else { st.querySelectorAll('[data-l]').forEach(b => b.classList.toggle('cur', +b.dataset.l === now)); }
+      if (moved && now >= 0) store.setSong(s.id, { line: now });
+    }
+    if (all) st.querySelectorAll('[data-l]').forEach(b => b.classList.toggle('in', !!m && +b.dataset.l >= m[0] && +b.dataset.l <= m[1]));
+  }
+
+  $('#kv').onclick = e => { speed = (speed + 1) % SPEEDS.length; yt?.setPlaybackRate(SPEEDS[speed]); e.currentTarget.textContent = SPEEDS[speed] + 'x'; e.currentTarget.setAttribute('aria-pressed', speed > 0); };
+  $('#kl').onclick = e => { all = !all; e.currentTarget.setAttribute('aria-pressed', all); draw(true); };
+  $('#kn').onclick = () => {
+    openSheet(`<div class="row"><h1 class="grow">歌曲筆記</h1><button class="x" aria-label="關閉">${icon('Close', 18)}</button></div><textarea style="min-height:160px" placeholder="寫下這首歌想記住的地方…" aria-label="歌曲筆記">${esc(store.song(s.id).memo)}</textarea><p class="muted">會自動存檔。</p>`);
+    $('textarea', sheet).oninput = ev => store.setSong(s.id, { memo: ev.target.value });
+  };
+  $('#kr').onclick = () => { loop.toggleOne(cur()); draw(true); };
+  $('#ka').onclick = () => {
+    loop.pressAB(cur()); const m = loop.marked;
+    toast(!m ? '已取消區間重播' : loop.b < 0 ? `從第 ${m[0] + 1} 句開始，到最後一句時再按一次` : `重播第 ${m[0] + 1} 到 ${m[1] + 1} 句`);
+    draw(true);
+  };
+  $('#pv').onclick = () => goLine(loop.step(cur(), -1, L.length)); $('#nx').onclick = () => goLine(loop.step(cur(), 1, L.length));
+  $('#pp').onclick = () => { if (!yt) return; playing ? yt.pauseVideo() : yt.playVideo(); };
+  const at = e => { const r = tr.getBoundingClientRect(); return Math.round(Math.min(1, Math.max(0, (e.clientX - r.left - 22) / (r.width - 44))) * (L.length - 1)); };
+  tr.onpointerdown = e => { tr.setPointerCapture(e.pointerId); dragTo = at(e); draw(); };
+  tr.onpointermove = e => { if (dragTo !== null) { dragTo = at(e); draw(); } };
+  tr.onpointerup = () => { if (dragTo !== null) { const i = dragTo; dragTo = null; goLine(i); } };
+  tr.onpointercancel = () => { dragTo = null; draw(); };
+  tr.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); goLine(loop.step(cur(), d, L.length)); } };
+  const onResize = () => track(cur()); addEventListener('resize', onResize);
+
+  const fail = t => { const el = $('#err'); if (el) { el.textContent = t; el.hidden = false; } };
+  loadYT().then(YT => {
+    if (dead) return;
+    const p = new YT.Player('yt', {
+      videoId: s.youtube, width: '100%', height: '100%',
+      playerVars: { playsinline: 1, rel: 0, hl: 'ko', cc_load_policy: 1, cc_lang_pref: 'ko', start: Math.floor(time), origin: location.origin },
+      events: {
+        onReady: () => {
+          if (dead) return; yt = p; if (startAt !== null) seek(seekTarget(L, startAt));
+          tick = setInterval(step, 100);
+        },
+        onStateChange: e => {
+          if (dead) return;
+          playing = e.data === 1 || e.data === 3;
+          if (e.data === 1) { $('#err').hidden = true; yt?.setPlaybackRate(SPEEDS[speed]); captions(); store.setSong(s.id, { at: Date.now() }); }
+          $('#pp').innerHTML = icon(playing ? 'Pause' : 'Play', 22); $('#pp').setAttribute('aria-label', playing ? '暫停' : '播放');
+        },
+        onError: e => fail(e.data === 101 || e.data === 150 ? '這支影片不開放在其他網站播放。' : `影片播放出錯（${e.data}），請檢查網路後再試一次。`),
+      },
+    });
+  }).catch(() => { if (!dead) fail('YouTube 載入失敗，請檢查網路，或關掉擋廣告的外掛再重新整理。'); });
+  // 影片小，字幕放大兩級。官方文件沒列這個選項，失效時只是維持原本大小。
+  let capsDone = false;
+  function captions() {
+    if (capsDone) return; capsDone = true;
+    setTimeout(() => { try { yt?.setOption('captions', 'fontSize', 2); } catch { /* 不支援就算了 */ } }, 800);
+  }
+  let n = 0;
+  function step() {
+    if (dead || !yt) return;
+    if (playing && ++n % 3 === 0) { frame = (frame + 1) % 4; slime.src = `img/walk-${frame + 1}.webp`; }
+    if (performance.now() - lastSeek < 600) return;
+    const t = yt.getCurrentTime(); if (!Number.isFinite(t)) return;
+    if (t === 0 && time > 0 && !playing) return; // 還沒開始播，保留要從哪句開始
+    time = t;
+    const r = loop.range, j = r && playing ? repeatJump(L, r[0], r[1], t) : null;
+    if (j !== null) seek(j);
+    draw();
+  }
+  draw(true);
+  leave = () => { dead = true; clearInterval(tick); removeEventListener('resize', onResize); try { yt?.destroy(); } catch { /* 已經移除 */ } };
+}
+
+// ---- 路由 ----
+function go(h) { if (location.hash === h) route(); else location.hash = h; }
+function route() {
+  leave?.(); leave = null; sheetClose = null; closeSheet();
+  const [p, a, b] = location.hash.replace(/^#\/?/, '').split('/');
+  ({ '': home, songs, words, me, review: reviewPage, song: () => songPage(a), theme: () => themePage(a), play: () => play(a, b === undefined ? null : Number(b)) }[p] || home)();
+  scrollTo(0, 0);
+}
+try {
+  const res = await fetch('data/songs.json', { cache: 'no-cache' }); if (!res.ok) throw new Error(res.status);
+  D = await res.json(); songById = Object.assign(Object.create(null), Object.fromEntries(D.songs.map(s => [s.id, s])));
+  addEventListener('hashchange', route); route();
+} catch { app.innerHTML = '<div class="page">載入失敗，請檢查網路後重新整理。</div>'; nav.hidden = true; }
