@@ -57,8 +57,8 @@ function home() {
   drawNav('');
   const recent = practiced();
   const words = store.saved(), unsure = words.filter(w => !w.known).length, last = recent[0];
-  app.innerHTML = `<div class="page"><div class="hero"><img src="img/icon.png" alt="Slime Booth 圖示"><h1>Slime Booth</h1></div>
-  <p class="tagline">聽歌培養「外語耳」，選首喜歡的歌，增加多看到韓文單字的機會，開心地與韓文培養感情吧！</p>
+  app.innerHTML = `<div class="page"><header class="masthead"><div class="hero"><img src="img/icon.png" alt="Slime Booth 圖示"><h1>Slime Booth</h1></div>
+  <p class="tagline">聽歌培養「外語耳」，選首喜歡的歌，增加多看到韓文單字的機會，開心地與韓文培養感情吧！</p></header>
   ${sec('新進歌曲', '#/songs/new')}<div class="hs">${byNewest(D.songs).slice(0, 10).map(songCard).join('')}</div>
   ${(setQueue(D.songs.filter(s => s.playlist === HOT)), '')}${sec('夯歌榜', '#/songs')}<div class="hs">${D.songs.filter(s => s.playlist === HOT).map(songCard).join('')}</div>
   ${sec('主題單字推薦')}<div class="hs">${D.themes.map(t => `<a class="card theme" href="#/theme/${t.id}"><span>${esc(t.title)}</span><span class="ko">${esc(t.words.slice(0, 3).join('、'))}</span><span class="muted">${esc(t.note)}</span></a>`).join('')}</div>
