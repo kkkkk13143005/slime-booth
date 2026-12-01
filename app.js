@@ -8,7 +8,7 @@ let queue = [];
 const setQueue = list => { queue = list.map(s => s.id); };
 let autoplayNext = false;
 const IG = 'https://www.instagram.com/ssica.ver.94/';
-const aboutMe = () => `<div class="card stack about"><div class="row"><img src="img/walk-1.webp" alt=""><div class="grow"><b>Jessica Jarvis</b><br><span class="muted">@ssica.ver.94</span></div></div><p>用設計與角色陪你把學習變成每天的小冒險。</p><p class="muted">網站建議、合作邀約，歡迎到 IG 私訊我！若內容有侵權疑慮，也請私訊告知，我會盡快處理並下架。</p><a class="pill on" style="justify-self:start" href="${IG}" target="_blank" rel="noopener">追蹤 IG</a></div>`;
+const aboutMe = () => `<div class="card stack about"><div class="row"><img src="img/walk-1.webp" alt=""><div class="grow"><b>Jessica Jarvis</b><br><span class="muted">@ssica.ver.94</span></div></div><p>用設計與角色陪你把學習變成每天的小冒險。</p><p class="muted">歌曲許願、家教洽詢、網站建議、合作邀約，歡迎到 IG 私訊我！若內容有侵權疑慮，也請私訊告知，我會盡快處理並下架。</p><a class="pill on" style="justify-self:start" href="${IG}" target="_blank" rel="noopener">追蹤 IG</a></div>`;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 let storage; try { storage = window.localStorage; } catch { storage = { getItem() {}, setItem() { throw new Error('blocked'); } }; }
@@ -57,12 +57,12 @@ function home() {
   const recent = practiced();
   const words = store.saved(), unsure = words.filter(w => !w.known).length, last = recent[0];
   app.innerHTML = `<div class="page"><div class="row brand"><img src="img/walk-1.webp" alt=""><h1>Slime Booth</h1></div>
-  <p>聽歌培養「外語耳」，選一首歌，開始和韓語培養感情吧！</p>
+  <p>聽歌培養「外語耳」，選首喜歡的歌，增加多看到韓文單字的機會，開心地與韓文培養感情吧！</p>
   ${(setQueue(D.songs.filter(s => s.playlist === HOT)), '')}${sec('夯歌榜', '#/songs')}<div class="hs">${D.songs.filter(s => s.playlist === HOT).map(songCard).join('')}</div>
   ${sec('主題單字推薦')}<div class="hs">${D.themes.map(t => `<a class="card theme" href="#/theme/${t.id}"><span>${esc(t.title)}</span><span class="ko">${esc(t.words.slice(0, 3).join('、'))}</span><span class="muted">${esc(t.note)}</span></a>`).join('')}</div>
   ${last ? sec('繼續練') + `<a class="card song" href="#/play/${last.id}/${Math.max(0, store.song(last.id).line)}"><img src="${thumb(last)}" alt=""><div><b>${esc(last.title)}</b><span class="muted t">${esc(last.artist)} · 從第 ${Math.max(0, store.song(last.id).line) + 1} 句繼續</span></div></a>` + sec('練習紀錄', '#/history') + `<div class="hs">${recent.slice(0, 6).map(histCard).join('')}</div>` : ''}
   ${sec('單字本', '#/words')}<div class="card row">${words.length ? `<a class="grow" href="#/words">存了 ${words.length} 個單字<br><span class="muted">${unsure ? `${unsure} 個還不熟` : '全部記得了'}</span></a><button class="pill on" id="rv">開始複習</button>` : '<span class="muted">練歌時在單字卡上點兩下，單字就會收到這裡。</span>'}</div>
-  ${sec('關於我')}${aboutMe()}</div>`;
+  ${sec('關於網站開發者')}${aboutMe()}</div>`;
   const b = $('#rv'); if (b) b.onclick = () => startReview(words);
 }
 
