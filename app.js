@@ -216,7 +216,7 @@ function me() {
   ${stats()}
   <div class="card"><p>單字和筆記只存在這支手機的瀏覽器裡。</p><p class="muted">太久沒開，iPhone 可能會清掉。請把網站「加入主畫面」，也可以偶爾備份。</p></div>
   <div class="tags"><button class="pill" id="ex">備份成檔案</button><button class="pill" id="csv">單字匯出 CSV</button><label class="pill" tabindex="0">從備份還原<input type="file" id="im" accept="application/json,.json" class="back"></label></div>
-  ${aboutMe()}
+  ${sec('關於網站開發者')}${aboutMe()}
   <div class="card"><p>資料來源</p><p class="muted">影片與字幕由 YouTube 播放。這裡不提供整首歌詞；歌曲與字幕的權利屬於原作者。介面字型：縫合像素字體（SIL OFL 1.1）。</p></div></div>`;
   $('#ex').onclick = () => download(store.export(), 'SlimeBooth-backup.json', 'application/json');
   $('#csv').onclick = () => {
