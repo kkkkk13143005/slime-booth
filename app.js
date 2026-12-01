@@ -7,8 +7,8 @@ const HOT = '2026年K歌熱門';
 let queue = [];
 const setQueue = list => { queue = list.map(s => s.id); };
 let autoplayNext = false;
-const IG = 'https://www.instagram.com/ssica.ver.94/';
-const aboutMe = () => `<div class="card stack about"><div class="row"><img src="img/walk-1.webp" alt=""><div class="grow"><b>Jessica Jarvis</b><br><span class="muted">@ssica.ver.94</span></div></div><p>希望用好玩的方式學習，讓學習成為一種快樂的日常！</p><p class="muted">雖然是一個靠韓文維生的人，影片全部都是官方 YT，可以同時幫自推刷刷瀏覽量，還可以練練韓文唷！</p><p class="muted">但目前獨立維護內容，若有粗心、錯漏之處，或是內容有侵權疑慮，可私訊 IG 告知，我會盡快處理並下架。</p><p class="muted">此外，如果有歌曲許願、家教洽詢、網站建議、合作邀約……也都歡迎到 IG 告訴我！</p><a class="pill on" style="justify-self:start" href="${IG}" target="_blank" rel="noopener">追蹤 IG</a></div>`;
+const LINKS = [['雙語生活 IG', 'https://www.instagram.com/ssica.ver.94/'], ['韓文手寫字 IG', 'https://www.instagram.com/pan_inthebox/'], ['個人 Threads', 'https://www.threads.com/@ssica.ver.94']];
+const aboutMe = () => `<div class="card stack about"><div class="row"><img src="img/walk-1.webp" alt=""><div class="grow"><b>Jessica Jarvis</b><br><span class="muted">@ssica.ver.94</span></div></div><p>希望用好玩的方式學習，讓學習成為一種快樂的日常！</p><p class="muted">雖然是一個靠韓文維生的人，影片全部都是官方 YT，可以同時幫自推刷刷瀏覽量，還可以練練韓文唷！</p><p class="muted">但目前獨立維護內容，若有粗心、錯漏之處，或是內容有侵權疑慮，可私訊 IG 告知，我會盡快處理並下架。</p><p class="muted">此外，如果有歌曲許願、家教洽詢、網站建議、合作邀約……也都歡迎到 IG 告訴我！</p><div class="tags">${LINKS.map(([t, u]) => `<a class="pill" href="${u}" target="_blank" rel="noopener">${t}</a>`).join('')}</div></div>`;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 let storage; try { storage = window.localStorage; } catch { storage = { getItem() {}, setItem() { throw new Error('blocked'); } }; }
