@@ -1,8 +1,12 @@
-import { indexAt, seekTarget, repeatJump, Loop, Store, Review } from './core.js';
+import { indexAt, seekTarget, repeatJump, Loop, Store, Review, END_MODES, nextIn } from './core.js';
 import { icon } from './icons.js';
 
 /** 首頁夯歌榜用的歌單名稱（songs-src 的 playlist）。 */
 const HOT = '2026年K歌熱門';
+/** 「播下一首」照的清單：最後看過的歌單頁（夯歌榜、篩選結果、我的歌單、主題、紀錄）。 */
+let queue = [];
+const setQueue = list => { queue = list.map(s => s.id); };
+let autoplayNext = false;
 const IG = 'https://www.instagram.com/ssica.ver.94/';
 const aboutMe = () => `<div class="card stack about"><div class="row"><img src="img/walk-1.webp" alt=""><div class="grow"><b>Jessica Jarvis</b><br><span class="muted">@ssica.ver.94</span></div></div><p>用設計與角色陪你把學習變成每天的小冒險。</p><p class="muted">網站建議、合作邀約，歡迎到 IG 私訊我！若內容有侵權疑慮，也請私訊告知，我會盡快處理並下架。</p><a class="pill on" style="justify-self:start" href="${IG}" target="_blank" rel="noopener">追蹤 IG</a></div>`;
 const $ = (s, el = document) => el.querySelector(s);
@@ -54,7 +58,7 @@ function home() {
   const words = store.saved(), unsure = words.filter(w => !w.known).length, last = recent[0];
   app.innerHTML = `<div class="page"><div class="row brand"><img src="img/walk-1.webp" alt=""><h1>Slime Booth</h1></div>
   <p>聽歌培養「外語耳」，選一首歌，開始和韓語培養感情吧！</p>
-  ${sec('夯歌榜', '#/songs')}<div class="hs">${D.songs.filter(s => s.playlist === HOT).map(songCard).join('')}</div>
+  ${(setQueue(D.songs.filter(s => s.playlist === HOT)), '')}${sec('夯歌榜', '#/songs')}<div class="hs">${D.songs.filter(s => s.playlist === HOT).map(songCard).join('')}</div>
   ${sec('主題單字推薦')}<div class="hs">${D.themes.map(t => `<a class="card theme" href="#/theme/${t.id}"><span>${esc(t.title)}</span><span class="ko">${esc(t.words.slice(0, 3).join('、'))}</span><span class="muted">${esc(t.note)}</span></a>`).join('')}</div>
   ${last ? sec('繼續練') + `<a class="card song" href="#/play/${last.id}/${Math.max(0, store.song(last.id).line)}"><img src="${thumb(last)}" alt=""><div><b>${esc(last.title)}</b><span class="muted t">${esc(last.artist)} · 從第 ${Math.max(0, store.song(last.id).line) + 1} 句繼續</span></div></a>` + sec('練習紀錄', '#/history') + `<div class="hs">${recent.slice(0, 6).map(histCard).join('')}</div>` : ''}
   ${sec('單字本', '#/words')}<div class="card row">${words.length ? `<a class="grow" href="#/words">存了 ${words.length} 個單字<br><span class="muted">${unsure ? `${unsure} 個還不熟` : '全部記得了'}</span></a><button class="pill on" id="rv">開始複習</button>` : '<span class="muted">練歌時在單字卡上點兩下，單字就會收到這裡。</span>'}</div>
@@ -69,14 +73,24 @@ function songs() {
   const opts = (xs, cur) => xs.map(x => `<option value="${esc(x)}"${x === cur ? ' selected' : ''}>${esc(x)}</option>`).join('');
   app.innerHTML = `<div class="page"><h1>歌單</h1>
   <label class="search">${icon('Search', 16)}<input type="search" placeholder="搜尋歌名、歌手或單字" aria-label="搜尋歌曲" value="${esc(find.q)}"></label>
-  <div class="selects"><select id="sl" aria-label="歌單"><option value="">全部歌單</option>${opts(uniq(s => [s.playlist]), find.list)}</select>
+  <div class="selects"><select id="sl" aria-label="歌單"><option value="">全部歌單</option>${opts(uniq(s => [s.playlist]), find.list)}${store.lists().length ? `<optgroup label="我的歌單">${store.lists().map(l => `<option value="my:${esc(l.id)}"${'my:' + l.id === find.list ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</optgroup>` : ''}</select>
   <select id="sg" aria-label="程度或主題"><option value="">全部主題</option><optgroup label="程度">${opts(uniq(s => [s.level]), find.tag)}</optgroup><optgroup label="主題">${opts(uniq(s => s.tags), find.tag)}</optgroup></select></div>
-  <div id="sr" class="stack"></div></div>`;
+  <div id="mine" class="tags"></div><div id="sr" class="stack"></div></div>`;
   const list = () => {
-    const q = find.q.trim().toLowerCase();
-    const shown = D.songs.filter(s => (!find.list || s.playlist === find.list) && (!find.tag || s.level === find.tag || s.tags.includes(find.tag))
+    const q = find.q.trim().toLowerCase(), my = find.list.startsWith('my:') ? store.list(find.list.slice(3)) : null;
+    if (find.list.startsWith('my:') && !my) find.list = '';
+    const pool = my ? my.songs.map(id => songById[id]).filter(Boolean) : D.songs;
+    const shown = pool.filter(s => (my || !find.list || s.playlist === find.list) && (!find.tag || s.level === find.tag || s.tags.includes(find.tag))
       && (!q || [s.title, s.artist, s.note, ...s.tags, ...songWords(s).flatMap(w => [w, meta(w).zh])].some(x => x.toLowerCase().includes(q))));
-    $('#sr').innerHTML = shown.map(songCard).join('') || empty('找不到符合的歌。');
+    setQueue(shown);
+    $('#sr').innerHTML = shown.map(songCard).join('') || empty(my ? '這個歌單還是空的。到歌曲頁按「加入我的歌單」。' : '找不到符合的歌。');
+    $('#mine').innerHTML = my ? '<button class="pill" id="rn">改名</button><button class="pill" id="rm">刪除歌單</button>' : '';
+    if (!my) return;
+    $('#rn').onclick = () => nameSheet('歌單改名', my.name, name => { store.renameList(my.id, name); songs(); });
+    $('#rm').onclick = e => {
+      if (e.currentTarget.dataset.sure) { store.deleteList(my.id); find.list = ''; songs(); toast('已刪除歌單'); return; }
+      e.currentTarget.dataset.sure = 1; e.currentTarget.textContent = '再按一次刪除'; e.currentTarget.classList.add('on');
+    };
   };
   $('input').oninput = e => { find.q = e.target.value; list(); };
   $('#sl').onchange = e => { find.list = e.target.value; list(); };
@@ -88,6 +102,7 @@ function themePage(id) {
   const t = D.themes.find(x => x.id === id); if (!t) return go('#/');
   drawNav('');
   const inSongs = D.songs.filter(s => songWords(s).some(w => t.words.includes(w)));
+  setQueue(inSongs);
   app.innerHTML = `<div class="page"><h1>${esc(t.title)}</h1><p>${esc(t.note)}</p>${t.words.map(w => wordRow(w)).join('')}${sec('這些單字出現在')}${inSongs.map(songCard).join('')}</div>`;
   app.querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
     const w = b.dataset.w, s = inSongs.find(x => songWords(x).includes(w));
@@ -104,9 +119,27 @@ function songPage(id) {
   app.innerHTML = `<div class="page"><img src="${thumb(s)}" alt="" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;background:var(--soft)">
   <div><h1 class="ko">${esc(s.title)}</h1><span class="muted">${esc(s.artist)}</span></div><p>${esc(s.note)}</p>
   <div class="tags"><span class="tag">${esc(s.level)}</span>${s.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
-  <a class="pill on" style="justify-content:center;min-height:48px" href="#/play/${s.id}">${icon('Play', 12)}開始練</a>
+  <div class="two2"><a class="pill on" href="#/play/${s.id}">${icon('Play', 12)}開始練</a><button class="pill" id="al">${icon('Plus', 12)}加入我的歌單</button></div>
   ${sec(`這首歌的單字（${ws.length}）`)}${ws.map(w => wordRow(w)).join('')}</div>`;
   bindWords(s.id, () => songPage(id));
+  if (!queue.includes(id)) setQueue(D.songs);
+  $('#al').onclick = () => listSheet(id);
+}
+
+/** 把歌加進或移出我的歌單，也可以新建。 */
+function listSheet(songId) {
+  const draw = () => {
+    openSheet(`<div class="row"><h1 class="grow">加入我的歌單</h1><button class="x" aria-label="關閉">${icon('Close', 18)}</button></div>
+    <div class="tags">${store.lists().map(l => `<button class="pill" data-l="${esc(l.id)}" aria-pressed="${l.songs.includes(songId)}">${esc(l.name)}</button>`).join('') || '<span class="muted">還沒有歌單，先建一個吧。</span>'}</div>
+    <label class="search"><input id="nn" placeholder="新歌單名稱，例如：通勤聽" aria-label="新歌單名稱" maxlength="20"></label><button class="pill on" id="mk" style="justify-self:start">建立並加入</button>`);
+    sheet.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { const on = store.toggleInList(b.dataset.l, songId); b.setAttribute('aria-pressed', on); toast(on ? '已加入' : '已移出'); });
+    $('#mk').onclick = () => { const l = store.createList($('#nn').value); store.toggleInList(l.id, songId); toast(`已加入「${l.name}」`); draw(); };
+  };
+  draw();
+}
+function nameSheet(title, value, done) {
+  openSheet(`<div class="row"><h1 class="grow">${esc(title)}</h1><button class="x" aria-label="關閉">${icon('Close', 18)}</button></div><label class="search"><input id="nn" value="${esc(value)}" aria-label="歌單名稱" maxlength="20"></label><button class="pill on" id="ok" style="justify-self:start">儲存</button>`);
+  $('#ok').onclick = () => { const v = $('#nn').value; closeSheet(); done(v); };
 }
 function bindWords(songId, redraw) {
   app.querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
@@ -161,6 +194,7 @@ function reviewPage() {
 function history() {
   drawNav('');
   const list = practiced();
+  setQueue(list);
   app.innerHTML = `<div class="page"><h1>練習紀錄</h1>${list.length ? list.map(s => `<a class="card row" href="#/play/${s.id}/${Math.max(0, store.song(s.id).line)}"><img src="${thumb(s)}" alt="" style="width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:var(--soft)"><span class="grow"><b class="t" style="display:block">${esc(s.title)}</b><span class="muted">${dayLabel(store.song(s.id).at)} · ${esc(s.artist)}</span></span></a>`).join('') : empty('練過的歌會依時間排在這裡。')}</div>`;
 }
 
@@ -229,7 +263,7 @@ function play(id, start) {
   <div class="track" id="tr" role="slider" tabindex="0" aria-label="歌曲進度" aria-valuemin="1" aria-valuemax="${L.length}"><canvas></canvas><img src="img/walk-1.webp" alt=""></div></div></div>
   <div class="err" id="err" hidden></div>${s.subs && s.subs !== 'official' ? `<p class="subs">${s.subs === 'auto' ? '這首只有自動字幕，可能不準' : '這首沒有韓文字幕'}，請專心聽，跟著單字卡練。</p>` : ''}<div class="stage" id="st"></div>
   <div class="keys"><button class="key" id="kv" aria-label="速度">1x</button><button class="key" id="kl" aria-label="整首單字" aria-pressed="false">${icon('Lines', 22)}</button><button class="key" id="kn" aria-label="歌曲筆記">${icon('Notebook', 24)}</button><button class="key" id="kr" aria-label="單句重複" aria-pressed="false">${icon('RepeatOne', 26)}</button><button class="key" id="ka" aria-label="區間重播" aria-pressed="false">AB</button></div>
-  <div class="trans"><button id="pv" aria-label="前一句">${icon('Previous', 30)}</button><button id="pp" class="play" aria-label="播放">${icon('Play', 22)}</button><button id="nx" aria-label="後一句">${icon('Next', 30)}</button></div></div>`;
+  <div class="trans"><button id="em" class="side"></button><button id="pv" aria-label="前一句">${icon('Previous', 30)}</button><button id="pp" class="play" aria-label="播放">${icon('Play', 22)}</button><button id="nx" aria-label="後一句">${icon('Next', 30)}</button><span class="side" aria-hidden="true"></span></div></div>`;
   const st = $('#st'), tr = $('#tr'), cv = $('canvas', tr), slime = $('img', tr);
 
   const cur = () => { if (loop.one >= 0) return loop.one; const i = indexAt(L, time), r = loop.range; return r ? Math.min(r[1], Math.max(r[0], i)) : i; };
@@ -302,6 +336,24 @@ function play(id, start) {
   };
   $('#pv').onclick = () => goLine(loop.step(cur(), -1, L.length)); $('#nx').onclick = () => goLine(loop.step(cur(), 1, L.length));
   $('#pp').onclick = () => { if (!yt) return; playing ? yt.pauseVideo() : yt.playVideo(); };
+  const END = { stop: ['EndStop', '播完停止'], one: ['EndLoop', '單曲循環'], next: ['EndNext', '播下一首'] };
+  const drawEnd = () => { const [ic, label] = END[store.endMode]; $('#em').innerHTML = icon(ic, 24); $('#em').setAttribute('aria-label', `播完後：${label}`); };
+  $('#em').onclick = () => { store.endMode = END_MODES[(END_MODES.indexOf(store.endMode) + 1) % END_MODES.length]; drawEnd(); toast(`播完後：${END[store.endMode][1]}`); };
+  drawEnd();
+  function ended() {
+    if (store.endMode === 'one') { loop.clear(); seek(0); yt?.playVideo(); return; }
+    const nxt = store.endMode === 'next' ? nextIn(queue.includes(s.id) ? queue : D.songs.map(x => x.id), s.id) : null;
+    if (nxt) { autoplayNext = true; go(`#/play/${nxt}`); toast(`下一首：${songById[nxt].title}`); }
+  }
+  // 播放時螢幕不關；暫停、離開就放開。瀏覽器不支援就照常。
+  let lock = null;
+  async function awake(on) {
+    try {
+      if (on && !lock && 'wakeLock' in navigator && document.visibilityState === 'visible') { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); }
+      else if (!on && lock) { const l = lock; lock = null; await l.release(); }
+    } catch { lock = null; }
+  }
+  const onVisible = () => awake(playing && !dead); document.addEventListener('visibilitychange', onVisible);
   const at = e => { const r = tr.getBoundingClientRect(); return Math.round(Math.min(1, Math.max(0, (e.clientX - r.left - 22) / (r.width - 44))) * (L.length - 1)); };
   tr.onpointerdown = e => { tr.setPointerCapture(e.pointerId); dragTo = at(e); draw(); };
   tr.onpointermove = e => { if (dragTo !== null) { dragTo = at(e); draw(); } };
@@ -319,11 +371,14 @@ function play(id, start) {
       events: {
         onReady: () => {
           if (dead) return; yt = p; if (startAt !== null) seek(seekTarget(L, startAt));
+          if (autoplayNext) { autoplayNext = false; p.playVideo(); }
           tick = setInterval(step, 100);
         },
         onStateChange: e => {
           if (dead) return;
           playing = e.data === 1 || e.data === 3;
+          awake(playing);
+          if (e.data === 0) ended();
           if (e.data === 1) { $('#err').hidden = true; yt?.setPlaybackRate(SPEEDS[speed]); captions(); store.setSong(s.id, { at: Date.now() }); }
           $('#pp').innerHTML = icon(playing ? 'Pause' : 'Play', 22); $('#pp').setAttribute('aria-label', playing ? '暫停' : '播放');
         },
@@ -350,7 +405,7 @@ function play(id, start) {
     draw();
   }
   draw(true);
-  leave = () => { dead = true; clearInterval(tick); removeEventListener('resize', onResize); try { yt?.destroy(); } catch { /* 已經移除 */ } };
+  leave = () => { dead = true; clearInterval(tick); removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onVisible); awake(false); try { yt?.destroy(); } catch { /* 已經移除 */ } };
 }
 
 // ---- 路由 ----

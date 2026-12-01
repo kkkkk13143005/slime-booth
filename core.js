@@ -42,7 +42,7 @@ export class Loop {
 export class Store {
   constructor(storage, now = Date.now) {
     this.storage = storage; this.now = now;
-    this.data = { words: {}, songs: {} };
+    this.data = { words: {}, songs: {}, lists: [], prefs: { end: 'stop' } };
     try { this.data = clean(JSON.parse(storage.getItem(KEY))); } catch { /* 第一次開，或被瀏覽器擋住 */ }
   }
   save() { try { this.storage.setItem(KEY, JSON.stringify(this.data)); return true; } catch { return false; } }
@@ -66,22 +66,47 @@ export class Store {
   }
   song(id) { return (Object.hasOwn(this.data.songs, id) && this.data.songs[id]) || { at: 0, line: -1, memo: '' }; }
   setSong(id, patch) { this.data.songs[id] = { ...this.song(id), ...patch }; this.save(); }
+  // 自訂歌單：只放網站上有的歌。
+  lists() { return this.data.lists; }
+  list(id) { return this.data.lists.find(l => l.id === id) || null; }
+  createList(name) {
+    const l = { id: 'l' + this.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name.trim() || '我的歌單', songs: [] };
+    this.data.lists.push(l); this.save(); return l;
+  }
+  renameList(id, name) { const l = this.list(id); if (l && name.trim()) { l.name = name.trim(); this.save(); } }
+  deleteList(id) { this.data.lists = this.data.lists.filter(l => l.id !== id); this.save(); }
+  /** 加入或移出，回傳現在是否在歌單裡。 */
+  toggleInList(id, song) {
+    const l = this.list(id); if (!l) return false;
+    const has = l.songs.includes(song);
+    l.songs = has ? l.songs.filter(s => s !== song) : [...l.songs, song];
+    this.save(); return !has;
+  }
+  get endMode() { return this.data.prefs.end; }
+  set endMode(m) { this.data.prefs.end = m; this.save(); }
   export() { return JSON.stringify({ app: 'SlimeBoothWeb', version: 1, ...this.data }, null, 1); }
   import(text) {
     const o = JSON.parse(text);
     if (o.app !== 'SlimeBoothWeb') throw new Error('不是 Slime Booth 的備份');
     const d = clean(o);
     Object.assign(this.data.words, d.words); Object.assign(this.data.songs, d.songs);
+    for (const l of d.lists) { const i = this.data.lists.findIndex(x => x.id === l.id); if (i >= 0) this.data.lists[i] = l; else this.data.lists.push(l); }
     this.save();
     return Object.values(d.words).filter(r => r.saved).length;
   }
 }
 export const KEY = 'slimebooth';
+/** 播完後：停止、單曲循環、播下一首。 */
+export const END_MODES = ['stop', 'one', 'next'];
+/** 清單裡的下一首；最後一首或不在清單裡時是 null。 */
+export function nextIn(queue, id) { const i = queue.indexOf(id); return i >= 0 && i + 1 < queue.length ? queue[i + 1] : null; }
 
 /** 只收格式正確的欄位，備份檔被改壞也不會讓網頁壞掉。 */
 function clean(o) {
   const num = (x, d = 0) => (Number.isFinite(x) ? x : d), str = x => (typeof x === 'string' ? x : '');
-  const out = { words: {}, songs: {} };
+  const out = { words: {}, songs: {}, lists: [], prefs: { end: END_MODES.includes(o?.prefs?.end) ? o.prefs.end : 'stop' } };
+  for (const l of Array.isArray(o?.lists) ? o.lists : []) if (l && typeof l.id === 'string')
+    out.lists.push({ id: l.id, name: str(l.name) || '我的歌單', songs: Array.isArray(l.songs) ? l.songs.filter(x => typeof x === 'string') : [] });
   for (const [w, r] of Object.entries(o?.words || {})) if (r && typeof r === 'object')
     out.words[w] = { saved: !!r.saved, note: str(r.note), known: !!r.known, at: num(r.at), song: str(r.song), line: num(r.line), created: num(r.created) };
   for (const [id, s] of Object.entries(o?.songs || {})) if (s && typeof s === 'object')
