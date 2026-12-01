@@ -1,4 +1,4 @@
-import { indexAt, seekTarget, repeatJump, Loop, Store, Review, END_MODES, nextIn, streak, shareHash, parseShare, wordsCsv } from './core.js';
+import { indexAt, seekTarget, repeatJump, Loop, Store, Review, END_MODES, nextIn, streak, shareHash, parseShare, wordsCsv, byNewest, isNew, NEW_LIST_DAYS } from './core.js';
 import { icon } from './icons.js';
 
 /** 首頁夯歌榜用的歌單名稱（songs-src 的 playlist）。 */
@@ -38,7 +38,7 @@ function drawNav(cur, playing = false) {
   document.body.classList.toggle('playing', playing);
   nav.innerHTML = TABS.map(([p, i, l, c]) => `<a href="#/${p}" aria-label="${l}" style="--c:var(${c})" ${p === cur ? 'aria-current="page"' : ''}>${icon(i, 32)}</a>`).join('');
 }
-const songCard = s => `<a class="card song" href="#/song/${s.id}"><img src="${thumb(s)}" alt="" loading="lazy"><div><b>${esc(s.title)}</b><span class="muted t">${esc(s.artist)} · ${esc(s.level)}</span><p>${esc(s.note)}</p></div></a>`;
+const songCard = s => `<a class="card song" href="#/song/${s.id}">${isNew(s, Date.now()) ? '<span class="new">NEW</span>' : ''}<img src="${thumb(s)}" alt="" loading="lazy"><div><b>${esc(s.title)}</b><span class="muted t">${esc(s.artist)} · ${esc(s.level)}</span><p>${esc(s.note)}</p></div></a>`;
 /** 今天、昨天、12/1、2025/12/1 */
 function dayLabel(ms) {
   const d = new Date(ms), now = new Date(), day = x => Math.floor((x - x.getTimezoneOffset() * 60000) / 86400000);
@@ -58,6 +58,7 @@ function home() {
   const words = store.saved(), unsure = words.filter(w => !w.known).length, last = recent[0];
   app.innerHTML = `<div class="page"><div class="row brand"><img src="img/walk-1.webp" alt=""><h1>Slime Booth</h1></div>
   <p>聽歌培養「外語耳」，選首喜歡的歌，增加多看到韓文單字的機會，開心地與韓文培養感情吧！</p>
+  ${sec('新進歌曲', '#/songs/new')}<div class="hs">${byNewest(D.songs).slice(0, 10).map(songCard).join('')}</div>
   ${(setQueue(D.songs.filter(s => s.playlist === HOT)), '')}${sec('夯歌榜', '#/songs')}<div class="hs">${D.songs.filter(s => s.playlist === HOT).map(songCard).join('')}</div>
   ${sec('主題單字推薦')}<div class="hs">${D.themes.map(t => `<a class="card theme" href="#/theme/${t.id}"><span>${esc(t.title)}</span><span class="ko">${esc(t.words.slice(0, 3).join('、'))}</span><span class="muted">${esc(t.note)}</span></a>`).join('')}</div>
   ${last ? sec('繼續練') + `<a class="card song" href="#/play/${last.id}/${Math.max(0, store.song(last.id).line)}"><img src="${thumb(last)}" alt=""><div><b>${esc(last.title)}</b><span class="muted t">${esc(last.artist)} · 從第 ${Math.max(0, store.song(last.id).line) + 1} 句繼續</span></div></a>` + sec('練習紀錄', '#/history') + `<div class="hs">${recent.slice(0, 6).map(histCard).join('')}</div>` : ''}
@@ -73,14 +74,14 @@ function songs() {
   const opts = (xs, cur) => xs.map(x => `<option value="${esc(x)}"${x === cur ? ' selected' : ''}>${esc(x)}</option>`).join('');
   app.innerHTML = `<div class="page"><h1>歌單</h1>
   <label class="search">${icon('Search', 16)}<input type="search" placeholder="搜尋歌名、歌手或單字" aria-label="搜尋歌曲" value="${esc(find.q)}"></label>
-  <div class="selects"><select id="sl" aria-label="歌單"><option value="">全部歌單</option>${opts(uniq(s => [s.playlist]), find.list)}${store.lists().length ? `<optgroup label="我的歌單">${store.lists().map(l => `<option value="my:${esc(l.id)}"${'my:' + l.id === find.list ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</optgroup>` : ''}</select>
+  <div class="selects"><select id="sl" aria-label="歌單"><option value="">全部歌單</option><option value="new"${find.list === 'new' ? ' selected' : ''}>新進歌曲</option>${opts(uniq(s => [s.playlist]), find.list)}${store.lists().length ? `<optgroup label="我的歌單">${store.lists().map(l => `<option value="my:${esc(l.id)}"${'my:' + l.id === find.list ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</optgroup>` : ''}</select>
   <select id="sg" aria-label="程度或主題"><option value="">全部主題</option><optgroup label="程度">${opts(uniq(s => [s.level]), find.tag)}</optgroup><optgroup label="主題">${opts(uniq(s => s.tags), find.tag)}</optgroup></select></div>
   <div id="mine" class="tags"></div><div id="sr" class="stack"></div></div>`;
   const list = () => {
     const q = find.q.trim().toLowerCase(), my = find.list.startsWith('my:') ? store.list(find.list.slice(3)) : null;
     if (find.list.startsWith('my:') && !my) find.list = '';
-    const pool = my ? my.songs.map(id => songById[id]).filter(Boolean) : D.songs;
-    const shown = pool.filter(s => (my || !find.list || s.playlist === find.list) && (!find.tag || s.level === find.tag || s.tags.includes(find.tag))
+    const pool = my ? my.songs.map(id => songById[id]).filter(Boolean) : find.list === 'new' ? byNewest(D.songs).filter(s => isNew(s, Date.now(), NEW_LIST_DAYS)) : D.songs;
+    const shown = pool.filter(s => (my || !find.list || find.list === 'new' || s.playlist === find.list) && (!find.tag || s.level === find.tag || s.tags.includes(find.tag))
       && (!q || [s.title, s.artist, s.note, ...s.tags, ...songWords(s).flatMap(w => [w, meta(w).zh])].some(x => x.toLowerCase().includes(q))));
     setQueue(shown);
     $('#sr').innerHTML = shown.map(songCard).join('') || empty(my ? '這個歌單還是空的。到歌曲頁按「加入我的歌單」。' : '找不到符合的歌。');
@@ -443,7 +444,7 @@ function go(h) { if (location.hash === h) route(); else location.hash = h; }
 function route() {
   leave?.(); leave = null; sheetClose = null; closeSheet();
   const [p, a, b] = location.hash.replace(/^#\/?/, '').split('/');
-  ({ '': home, songs, words, me, review: reviewPage, song: () => songPage(a), history, share: () => sharePage(a, b), theme: () => themePage(a), play: () => play(a, b === undefined ? null : Number(b)) }[p] || home)();
+  ({ '': home, songs: () => { if (a === 'new') { find.list = 'new'; find.q = ''; find.tag = ''; } songs(); }, words, me, review: reviewPage, song: () => songPage(a), history, share: () => sharePage(a, b), theme: () => themePage(a), play: () => play(a, b === undefined ? null : Number(b)) }[p] || home)();
   scrollTo(0, 0);
 }
 try {

@@ -162,3 +162,9 @@ export function wordsCsv(rows) {
   const head = ['單字', '中文', '詞性', '筆記', '歌曲', '狀態'];
   return '\ufeff' + [head, ...rows.map(r => [r.w, r.zh, r.pos, r.note, r.song, r.known ? '記得了' : '還不熟'])].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }
+
+/** 新進歌曲：依加入日期新到舊；days 天內的算新歌。 */
+export const NEW_DAYS = 14, NEW_LIST_DAYS = 30;
+export const addedMs = s => (s.added ? new Date(s.added.length === 10 ? s.added + 'T00:00' : s.added + ':00').getTime() : 0);
+export const byNewest = songs => [...songs].sort((a, b) => (b.added || '').localeCompare(a.added || ''));
+export const isNew = (s, now, days = NEW_DAYS) => !!s.added && now - addedMs(s) < days * 86400000;
