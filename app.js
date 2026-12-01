@@ -38,7 +38,8 @@ function drawNav(cur, playing = false) {
   document.body.classList.toggle('playing', playing);
   nav.innerHTML = TABS.map(([p, i, l, c]) => `<a href="#/${p}" aria-label="${l}" style="--c:var(${c})" ${p === cur ? 'aria-current="page"' : ''}>${icon(i, 32)}</a>`).join('');
 }
-const songCard = s => `<a class="card song" href="#/song/${s.id}">${isNew(s, Date.now()) ? '<span class="new">NEW</span>' : ''}<img src="${thumb(s)}" alt="" loading="lazy"><div><b>${esc(s.title)}</b><span class="muted t">${esc(s.artist)} · ${esc(s.level)}</span><p>${esc(s.note)}</p></div></a>`;
+const latestBatch = () => D.songs.reduce((m, s) => (s.added > m ? s.added : m), '');
+const songCard = s => `<a class="card song" href="#/song/${s.id}">${isNew(s, Date.now(), undefined, latestBatch()) ? '<span class="new">NEW</span>' : ''}<img src="${thumb(s)}" alt="" loading="lazy"><div><b>${esc(s.title)}</b><span class="muted t">${esc(s.artist)} · ${esc(s.level)}</span><p>${esc(s.note)}</p></div></a>`;
 /** 今天、昨天、12/1、2025/12/1 */
 function dayLabel(ms) {
   const d = new Date(ms), now = new Date(), day = x => Math.floor((x - x.getTimezoneOffset() * 60000) / 86400000);

@@ -167,4 +167,5 @@ export function wordsCsv(rows) {
 export const NEW_DAYS = 14, NEW_LIST_DAYS = 30;
 export const addedMs = s => (s.added ? new Date(s.added.length === 10 ? s.added + 'T00:00' : s.added + ':00').getTime() : 0);
 export const byNewest = songs => [...songs].sort((a, b) => (b.added || '').localeCompare(a.added || ''));
-export const isNew = (s, now, days = NEW_DAYS) => !!s.added && now - addedMs(s) < days * 86400000;
+/** latest 有給時，只標最近一次加入的那批。 */
+export const isNew = (s, now, days = NEW_DAYS, latest = '') => !!s.added && now - addedMs(s) < days * 86400000 && (!latest || s.added === latest);
