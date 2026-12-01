@@ -42,7 +42,7 @@ export class Loop {
 export class Store {
   constructor(storage, now = Date.now) {
     this.storage = storage; this.now = now;
-    this.data = { words: {}, songs: {}, lists: [], prefs: { end: 'stop' } };
+    this.data = { words: {}, songs: {}, lists: [], days: [], prefs: { end: 'stop' } };
     try { this.data = clean(JSON.parse(storage.getItem(KEY))); } catch { /* 第一次開，或被瀏覽器擋住 */ }
   }
   save() { try { this.storage.setItem(KEY, JSON.stringify(this.data)); return true; } catch { return false; } }
@@ -82,6 +82,11 @@ export class Store {
     l.songs = has ? l.songs.filter(s => s !== song) : [...l.songs, song];
     this.save(); return !has;
   }
+  /** 朋友分享來的歌單：另存一份新的。 */
+  addSharedList(name, songs) { const l = this.createList(name); l.songs = [...songs]; this.save(); return l; }
+  /** 練習打卡：記今天的日期（本地時間）。 */
+  markDay() { const d = dayKey(this.now()); if (!this.data.days.includes(d)) { this.data.days = [...this.data.days, d].slice(-400); this.save(); } }
+  get days() { return this.data.days; }
   get endMode() { return this.data.prefs.end; }
   set endMode(m) { this.data.prefs.end = m; this.save(); }
   export() { return JSON.stringify({ app: 'SlimeBoothWeb', version: 1, ...this.data }, null, 1); }
@@ -90,6 +95,7 @@ export class Store {
     if (o.app !== 'SlimeBoothWeb') throw new Error('不是 Slime Booth 的備份');
     const d = clean(o);
     Object.assign(this.data.words, d.words); Object.assign(this.data.songs, d.songs);
+    this.data.days = [...new Set([...this.data.days, ...d.days])].sort().slice(-400);
     for (const l of d.lists) { const i = this.data.lists.findIndex(x => x.id === l.id); if (i >= 0) this.data.lists[i] = l; else this.data.lists.push(l); }
     this.save();
     return Object.values(d.words).filter(r => r.saved).length;
@@ -104,11 +110,12 @@ export function nextIn(queue, id) { const i = queue.indexOf(id); return i >= 0 &
 /** 只收格式正確的欄位，備份檔被改壞也不會讓網頁壞掉。 */
 function clean(o) {
   const num = (x, d = 0) => (Number.isFinite(x) ? x : d), str = x => (typeof x === 'string' ? x : '');
-  const out = { words: {}, songs: {}, lists: [], prefs: { end: END_MODES.includes(o?.prefs?.end) ? o.prefs.end : 'stop' } };
+  const out = { words: {}, songs: {}, lists: [], days: [], prefs: { end: END_MODES.includes(o?.prefs?.end) ? o.prefs.end : 'stop' } };
   for (const l of Array.isArray(o?.lists) ? o.lists : []) if (l && typeof l.id === 'string')
     out.lists.push({ id: l.id, name: str(l.name) || '我的歌單', songs: Array.isArray(l.songs) ? l.songs.filter(x => typeof x === 'string') : [] });
   for (const [w, r] of Object.entries(o?.words || {})) if (r && typeof r === 'object')
     out.words[w] = { saved: !!r.saved, note: str(r.note), known: !!r.known, at: num(r.at), song: str(r.song), line: num(r.line), created: num(r.created) };
+  out.days = [...new Set((Array.isArray(o?.days) ? o.days : []).filter(d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d)))].sort().slice(-400);
   for (const [id, s] of Object.entries(o?.songs || {})) if (s && typeof s === 'object')
     out.songs[id] = { at: num(s.at), line: num(s.line, -1), memo: str(s.memo) };
   return out;
@@ -127,4 +134,31 @@ export class Review {
     this.queue.splice(i, 1); this.unsure = this.unsure.filter(x => x !== w);
   }
   again() { this.queue = this.unsure; this.unsure = []; this.pos = 0; this.flipped = false; }
+}
+
+const pad = n => String(n).padStart(2, '0');
+/** 本地時間的日期，例：2026-12-01。 */
+export const dayKey = ts => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+/** 連續練習天數：今天還沒練時，從昨天往回算。 */
+export function streak(days, now) {
+  const has = new Set(days), d = new Date(now); let n = 0;
+  if (!has.has(dayKey(d))) d.setDate(d.getDate() - 1);
+  while (has.has(dayKey(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+
+/** 分享歌單的連結只放歌單名稱和歌曲編號，不帶單字或筆記。 */
+export const shareHash = l => `#/share/${encodeURIComponent(l.name)}/${l.songs.map(encodeURIComponent).join(',')}`;
+export function parseShare(name, ids, known) {
+  const dec = x => { try { return decodeURIComponent(x || ''); } catch { return ''; } };
+  const songs = [...new Set((ids || '').split(',').map(dec))].filter(id => id && known(id)).slice(0, 100);
+  return { name: dec(name).trim().slice(0, 30) || '朋友的歌單', songs };
+}
+
+/** 單字本匯出成 CSV（Excel、Google 試算表、Anki 都能開）。 */
+export function wordsCsv(rows) {
+  // 開頭是 = + - @ 的格子，Excel 會當成公式；前面補一個空格讓它保持文字。
+  const cell = x => { let t = String(x ?? ''); if (/^[=+\-@]/.test(t)) t = ' ' + t; return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const head = ['單字', '中文', '詞性', '筆記', '歌曲', '狀態'];
+  return '\ufeff' + [head, ...rows.map(r => [r.w, r.zh, r.pos, r.note, r.song, r.known ? '記得了' : '還不熟'])].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }

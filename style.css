@@ -72,3 +72,5 @@ textarea{width:100%;min-height:84px;border:1px solid var(--line);border-radius:1
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.two button{min-height:48px;border:1.5px solid var(--ink);border-radius:99px;background:var(--surface);text-align:center}.two .on{background:var(--ink);color:#fff}
 @media(max-height:640px){.words .w{min-height:56px;padding:6px}.trans{padding-top:6px}.key{height:42px}.track{height:36px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.about img.avatar{border-radius:50%;object-fit:cover;image-rendering:auto;border:1.5px solid var(--ink)}
+.stat{display:grid;gap:2px}.stat b{font-size:22px;line-height:1.2}

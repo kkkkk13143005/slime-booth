@@ -1,4 +1,4 @@
-import { indexAt, seekTarget, repeatJump, Loop, Store, Review, END_MODES, nextIn } from './core.js';
+import { indexAt, seekTarget, repeatJump, Loop, Store, Review, END_MODES, nextIn, streak, shareHash, parseShare, wordsCsv } from './core.js';
 import { icon } from './icons.js';
 
 /** 首頁夯歌榜用的歌單名稱（songs-src 的 playlist）。 */
@@ -8,7 +8,7 @@ let queue = [];
 const setQueue = list => { queue = list.map(s => s.id); };
 let autoplayNext = false;
 const LINKS = [['雙語生活 IG', 'https://www.instagram.com/ssica.ver.94/'], ['韓文手寫字 IG', 'https://www.instagram.com/pan_inthebox/'], ['個人 Threads', 'https://www.threads.com/@ssica.ver.94']];
-const aboutMe = () => `<div class="card stack about"><div class="row"><img src="img/walk-1.webp" alt=""><div class="grow"><b>Jessica Jarvis</b><br><span class="muted">@ssica.ver.94</span></div></div><p>希望用好玩的方式學習，讓學習成為一種快樂的日常！</p><p class="muted">雖然是一個靠韓文維生的人，影片全部都是官方 YT，可以同時幫自推刷刷瀏覽量，還可以練練韓文唷！</p><p class="muted">但目前獨立維護內容，若有粗心、錯漏之處，或是內容有侵權疑慮，可私訊 IG 告知，我會盡快處理並下架。</p><p class="muted">此外，如果有歌曲許願、家教洽詢、網站建議、合作邀約……也都歡迎到 IG 告訴我！</p><div class="tags">${LINKS.map(([t, u]) => `<a class="pill" href="${u}" target="_blank" rel="noopener">${t}</a>`).join('')}</div></div>`;
+const aboutMe = () => `<div class="card stack about"><div class="row"><img class="avatar" src="img/me.webp" alt="開發者照片"><div class="grow"><b>Jessica Jarvis</b><br><span class="muted">@ssica.ver.94</span></div></div><p>希望用好玩的方式學習，讓學習成為一種快樂的日常！</p><p class="muted">雖然是一個靠韓文維生的人，影片全部都是官方 YT，可以同時幫自推刷刷瀏覽量，還可以練練韓文唷！</p><p class="muted">但目前獨立維護內容，若有粗心、錯漏之處，或是內容有侵權疑慮，可私訊 IG 告知，我會盡快處理並下架。</p><p class="muted">此外，如果有歌曲許願、家教洽詢、網站建議、合作邀約……也都歡迎到 IG 告訴我！</p><div class="tags">${LINKS.map(([t, u]) => `<a class="pill" href="${u}" target="_blank" rel="noopener">${t}</a>`).join('')}</div></div>`;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 let storage; try { storage = window.localStorage; } catch { storage = { getItem() {}, setItem() { throw new Error('blocked'); } }; }
@@ -84,8 +84,9 @@ function songs() {
       && (!q || [s.title, s.artist, s.note, ...s.tags, ...songWords(s).flatMap(w => [w, meta(w).zh])].some(x => x.toLowerCase().includes(q))));
     setQueue(shown);
     $('#sr').innerHTML = shown.map(songCard).join('') || empty(my ? '這個歌單還是空的。到歌曲頁按「加入我的歌單」。' : '找不到符合的歌。');
-    $('#mine').innerHTML = my ? '<button class="pill" id="rn">改名</button><button class="pill" id="rm">刪除歌單</button>' : '';
+    $('#mine').innerHTML = my ? '<button class="pill" id="sh">分享</button><button class="pill" id="rn">改名</button><button class="pill" id="rm">刪除歌單</button>' : '';
     if (!my) return;
+    $('#sh').onclick = () => shareList(my);
     $('#rn').onclick = () => nameSheet('歌單改名', my.name, name => { store.renameList(my.id, name); songs(); });
     $('#rm').onclick = e => {
       if (e.currentTarget.dataset.sure) { store.deleteList(my.id); find.list = ''; songs(); toast('已刪除歌單'); return; }
@@ -187,7 +188,7 @@ function reviewPage() {
   $('#fl').onclick = flip;
   $('#fl').onkeydown = e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); flip(); } };
   if ($('#ls')) $('#ls').onclick = e => { e.stopPropagation(); go(`#/play/${s.id}/${r.line}`); };
-  const ans = k => { store.answered(w, k); review.answer(k); reviewPage(); };
+  const ans = k => { store.answered(w, k); store.markDay(); review.answer(k); reviewPage(); };
   $('#no').onclick = () => ans(false); $('#ok').onclick = () => ans(true);
 }
 
@@ -198,17 +199,30 @@ function history() {
   app.innerHTML = `<div class="page"><h1>練習紀錄</h1>${list.length ? list.map(s => `<a class="card row" href="#/play/${s.id}/${Math.max(0, store.song(s.id).line)}"><img src="${thumb(s)}" alt="" style="width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:var(--soft)"><span class="grow"><b class="t" style="display:block">${esc(s.title)}</b><span class="muted">${dayLabel(store.song(s.id).at)} · ${esc(s.artist)}</span></span></a>`).join('') : empty('練過的歌會依時間排在這裡。')}</div>`;
 }
 
+function download(text, name, type) {
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function stats() {
+  const now = Date.now(), d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  const week = D.songs.filter(s => store.song(s.id).at >= d.getTime()).length, saved = store.saved();
+  const tile = (n, t) => `<div class="card stat"><b>${n}</b><span class="muted">${t}</span></div>`;
+  return `<div class="two2">${tile(streak(store.days, now), '連續練習天數')}${tile(week, '這週練的歌')}${tile(saved.length, '收藏的單字')}${tile(saved.filter(r => r.known).length, '記得了的單字')}</div>`;
+}
 function me() {
   drawNav('me');
   const n = D.songs.filter(s => store.song(s.id).at).length;
-  app.innerHTML = `<div class="page"><div class="row brand"><img src="img/walk-1.webp" alt=""><div><h1>個人中心</h1><a class="muted" href="#/history">練過 ${n} 首</a><span class="muted"> · 單字 ${store.saved().length} 個</span></div></div>
+  app.innerHTML = `<div class="page"><div class="row brand"><img src="img/walk-1.webp" alt=""><div><h1>個人中心</h1><a class="muted" href="#/history">練過 ${n} 首，看練習紀錄</a></div></div>
+  ${stats()}
   <div class="card"><p>單字和筆記只存在這支手機的瀏覽器裡。</p><p class="muted">太久沒開，iPhone 可能會清掉。請把網站「加入主畫面」，也可以偶爾備份。</p></div>
-  <div class="tags"><button class="pill" id="ex">備份成檔案</button><label class="pill" tabindex="0">從備份還原<input type="file" id="im" accept="application/json,.json" class="back"></label></div>
+  <div class="tags"><button class="pill" id="ex">備份成檔案</button><button class="pill" id="csv">單字匯出 CSV</button><label class="pill" tabindex="0">從備份還原<input type="file" id="im" accept="application/json,.json" class="back"></label></div>
   ${aboutMe()}
   <div class="card"><p>資料來源</p><p class="muted">影片與字幕由 YouTube 播放。這裡不提供整首歌詞；歌曲與字幕的權利屬於原作者。介面字型：縫合像素字體（SIL OFL 1.1）。</p></div></div>`;
-  $('#ex').onclick = () => {
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([store.export()], { type: 'application/json' })), download: 'SlimeBooth-backup.json' });
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  $('#ex').onclick = () => download(store.export(), 'SlimeBooth-backup.json', 'application/json');
+  $('#csv').onclick = () => {
+    const rows = store.saved().map(r => ({ ...r, ...meta(r.w), song: songById[r.song]?.title || '' }));
+    if (!rows.length) return toast('單字本還是空的');
+    download(wordsCsv(rows), 'SlimeBooth-words.csv', 'text/csv');
   };
   $('#im').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -379,7 +393,7 @@ function play(id, start) {
           playing = e.data === 1 || e.data === 3;
           awake(playing);
           if (e.data === 0) ended();
-          if (e.data === 1) { $('#err').hidden = true; yt?.setPlaybackRate(SPEEDS[speed]); captions(); store.setSong(s.id, { at: Date.now() }); }
+          if (e.data === 1) { $('#err').hidden = true; yt?.setPlaybackRate(SPEEDS[speed]); captions(); store.setSong(s.id, { at: Date.now() }); store.markDay(); }
           $('#pp').innerHTML = icon(playing ? 'Pause' : 'Play', 22); $('#pp').setAttribute('aria-label', playing ? '暫停' : '播放');
         },
         onError: e => fail(e.data === 101 || e.data === 150 ? '這支影片不開放在其他網站播放。' : `影片播放出錯（${e.data}），請檢查網路後再試一次。`),
@@ -408,12 +422,28 @@ function play(id, start) {
   leave = () => { dead = true; clearInterval(tick); removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onVisible); awake(false); try { yt?.destroy(); } catch { /* 已經移除 */ } };
 }
 
+async function shareList(l) {
+  if (!l.songs.length) return toast('歌單是空的，先加幾首歌');
+  const url = location.href.split('#')[0] + shareHash(l);
+  if (navigator.share) { try { await navigator.share({ title: `Slime Booth 歌單：${l.name}`, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  copy(url, '已複製歌單連結');
+}
+function sharePage(name, ids) {
+  drawNav('songs');
+  const l = parseShare(name, ids, id => !!songById[id]), list = l.songs.map(id => songById[id]);
+  setQueue(list);
+  app.innerHTML = `<div class="page"><p class="muted">朋友分享的歌單</p><h1>${esc(l.name)}</h1>
+  ${list.length ? `<button class="pill on" id="keep" style="align-self:flex-start">加入我的歌單</button>${list.map(songCard).join('')}` : empty('這個連結裡沒有找到歌曲。')}</div>`;
+  if (!list.length) return;
+  $('#keep').onclick = () => { const m = store.addSharedList(l.name, l.songs); find.list = 'my:' + m.id; find.q = ''; find.tag = ''; toast('已加入我的歌單'); go('#/songs'); };
+}
+
 // ---- 路由 ----
 function go(h) { if (location.hash === h) route(); else location.hash = h; }
 function route() {
   leave?.(); leave = null; sheetClose = null; closeSheet();
   const [p, a, b] = location.hash.replace(/^#\/?/, '').split('/');
-  ({ '': home, songs, words, me, review: reviewPage, song: () => songPage(a), history, theme: () => themePage(a), play: () => play(a, b === undefined ? null : Number(b)) }[p] || home)();
+  ({ '': home, songs, words, me, review: reviewPage, song: () => songPage(a), history, share: () => sharePage(a, b), theme: () => themePage(a), play: () => play(a, b === undefined ? null : Number(b)) }[p] || home)();
   scrollTo(0, 0);
 }
 try {
