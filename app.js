@@ -29,23 +29,34 @@ async function copy(t, msg) {
 
 // ---- 頁面 ----
 const TABS = [['', 'Home', '首頁', '--yellow'], ['songs', 'Mic', '歌單', '--coral'], ['words', 'Book', '單字本', '--mint'], ['me', 'Person', '個人中心', '--blue']];
-function drawNav(cur) {
+function drawNav(cur, playing = false) {
   nav.hidden = cur === null;
+  document.body.classList.toggle('playing', playing);
   nav.innerHTML = TABS.map(([p, i, l, c]) => `<a href="#/${p}" aria-label="${l}" style="--c:var(${c})" ${p === cur ? 'aria-current="page"' : ''}>${icon(i, 32)}</a>`).join('');
 }
 const songCard = s => `<a class="card song" href="#/song/${s.id}"><img src="${thumb(s)}" alt="" loading="lazy"><div><b>${esc(s.title)}</b><span class="muted t">${esc(s.artist)} · ${esc(s.level)}</span><p>${esc(s.note)}</p></div></a>`;
+/** 今天、昨天、12/1、2025/12/1 */
+function dayLabel(ms) {
+  const d = new Date(ms), now = new Date(), day = x => Math.floor((x - x.getTimezoneOffset() * 60000) / 86400000);
+  const diff = day(now) - day(d);
+  if (diff === 0) return '今天';
+  if (diff === 1) return '昨天';
+  return (d.getFullYear() === now.getFullYear() ? '' : d.getFullYear() + '/') + (d.getMonth() + 1) + '/' + d.getDate();
+}
+const practiced = () => D.songs.filter(s => store.song(s.id).at).sort((a, b) => store.song(b.id).at - store.song(a.id).at);
+const histCard = s => `<a class="card song" href="#/play/${s.id}"><img src="${thumb(s)}" alt="" loading="lazy"><div><b>${esc(s.title)}</b><span class="muted t">${dayLabel(store.song(s.id).at)} · ${esc(s.artist)}</span></div></a>`;
 const empty = t => `<div class="empty"><img src="img/walk-1.webp" alt="">${t}</div>`;
 const sec = (t, href) => `<div class="sec"><h2>${t}</h2>${href ? `<a href="${href}" aria-label="${t}：看全部">${icon('Arrow', 12)}</a>` : ''}</div>`;
 
 function home() {
   drawNav('');
-  const recent = D.songs.filter(s => store.song(s.id).at).sort((a, b) => store.song(b.id).at - store.song(a.id).at);
+  const recent = practiced();
   const words = store.saved(), unsure = words.filter(w => !w.known).length, last = recent[0];
   app.innerHTML = `<div class="page"><div class="row brand"><img src="img/walk-1.webp" alt=""><h1>Slime Booth</h1></div>
   <p>聽歌培養「外語耳」，選一首歌，開始和韓語培養感情吧！</p>
   ${sec('夯歌榜', '#/songs')}<div class="hs">${D.songs.filter(s => s.playlist === HOT).map(songCard).join('')}</div>
   ${sec('主題單字推薦')}<div class="hs">${D.themes.map(t => `<a class="card theme" href="#/theme/${t.id}"><span>${esc(t.title)}</span><span class="ko">${esc(t.words.slice(0, 3).join('、'))}</span><span class="muted">${esc(t.note)}</span></a>`).join('')}</div>
-  ${last ? sec('繼續練') + `<a class="card song" href="#/play/${last.id}/${Math.max(0, store.song(last.id).line)}"><img src="${thumb(last)}" alt=""><div><b>${esc(last.title)}</b><span class="muted t">${esc(last.artist)} · 從第 ${Math.max(0, store.song(last.id).line) + 1} 句繼續</span></div></a>` : ''}
+  ${last ? sec('繼續練') + `<a class="card song" href="#/play/${last.id}/${Math.max(0, store.song(last.id).line)}"><img src="${thumb(last)}" alt=""><div><b>${esc(last.title)}</b><span class="muted t">${esc(last.artist)} · 從第 ${Math.max(0, store.song(last.id).line) + 1} 句繼續</span></div></a>` + sec('練習紀錄', '#/history') + `<div class="hs">${recent.slice(0, 6).map(histCard).join('')}</div>` : ''}
   ${sec('單字本', '#/words')}<div class="card row">${words.length ? `<a class="grow" href="#/words">存了 ${words.length} 個單字<br><span class="muted">${unsure ? `${unsure} 個還不熟` : '全部記得了'}</span></a><button class="pill on" id="rv">開始複習</button>` : '<span class="muted">練歌時在單字卡上點兩下，單字就會收到這裡。</span>'}</div>
   ${sec('關於我')}${aboutMe()}</div>`;
   const b = $('#rv'); if (b) b.onclick = () => startReview(words);
@@ -147,10 +158,16 @@ function reviewPage() {
   $('#no').onclick = () => ans(false); $('#ok').onclick = () => ans(true);
 }
 
+function history() {
+  drawNav('');
+  const list = practiced();
+  app.innerHTML = `<div class="page"><h1>練習紀錄</h1>${list.length ? list.map(s => `<a class="card row" href="#/play/${s.id}/${Math.max(0, store.song(s.id).line)}"><img src="${thumb(s)}" alt="" style="width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:var(--soft)"><span class="grow"><b class="t" style="display:block">${esc(s.title)}</b><span class="muted">${dayLabel(store.song(s.id).at)} · ${esc(s.artist)}</span></span></a>`).join('') : empty('練過的歌會依時間排在這裡。')}</div>`;
+}
+
 function me() {
   drawNav('me');
   const n = D.songs.filter(s => store.song(s.id).at).length;
-  app.innerHTML = `<div class="page"><div class="row brand"><img src="img/walk-1.webp" alt=""><div><h1>個人中心</h1><span class="muted">練過 ${n} 首 · 單字 ${store.saved().length} 個</span></div></div>
+  app.innerHTML = `<div class="page"><div class="row brand"><img src="img/walk-1.webp" alt=""><div><h1>個人中心</h1><a class="muted" href="#/history">練過 ${n} 首</a><span class="muted"> · 單字 ${store.saved().length} 個</span></div></div>
   <div class="card"><p>單字和筆記只存在這支手機的瀏覽器裡。</p><p class="muted">太久沒開，iPhone 可能會清掉。請把網站「加入主畫面」，也可以偶爾備份。</p></div>
   <div class="tags"><button class="pill" id="ex">備份成檔案</button><label class="pill" tabindex="0">從備份還原<input type="file" id="im" accept="application/json,.json" class="back"></label></div>
   ${aboutMe()}
@@ -203,7 +220,7 @@ const SPEEDS = [1, 0.75, 0.5];
 
 function play(id, start) {
   const s = songById[id]; if (!s) return go('#/songs');
-  drawNav(null);
+  drawNav('songs', true);
   const L = s.lines, loop = new Loop(), keyAt = new Map(s.keys.flatMap(k => k.lines.map(n => [n, k])));
   let yt = null, time = 0, playing = false, lastSeek = 0, speed = 0, all = false, shown = -2, dragTo = null, dead = false, tick;
   const startAt = Number.isInteger(start) && start >= 0 && start < L.length ? start : null;
@@ -341,7 +358,7 @@ function go(h) { if (location.hash === h) route(); else location.hash = h; }
 function route() {
   leave?.(); leave = null; sheetClose = null; closeSheet();
   const [p, a, b] = location.hash.replace(/^#\/?/, '').split('/');
-  ({ '': home, songs, words, me, review: reviewPage, song: () => songPage(a), theme: () => themePage(a), play: () => play(a, b === undefined ? null : Number(b)) }[p] || home)();
+  ({ '': home, songs, words, me, review: reviewPage, song: () => songPage(a), history, theme: () => themePage(a), play: () => play(a, b === undefined ? null : Number(b)) }[p] || home)();
   scrollTo(0, 0);
 }
 try {

@@ -38,7 +38,10 @@ select{appearance:none;-webkit-appearance:none;min-width:0;width:100%;min-height
 #nav{position:sticky;bottom:0;display:flex;background:var(--surface);border-top:1px solid var(--line);padding:8px 0 calc(8px + env(safe-area-inset-bottom));z-index:2}
 #nav a{flex:1;display:grid;place-items:center;min-height:44px;color:var(--muted)}#nav a[aria-current]{color:var(--ink);--fill:var(--c)}
 /* 播放頁 */
-.player{height:100dvh;flex:none;display:flex;flex-direction:column;margin-top:calc(env(safe-area-inset-top)*-1);padding-top:env(safe-area-inset-top)}
+/* 播放頁和導航列剛好一個螢幕高 */
+body.playing{height:100dvh;min-height:0;overflow:hidden}
+.player{flex:1;min-height:0;display:flex;flex-direction:column}
+body.playing .trans{padding-bottom:10px}
 .frame{margin:12px var(--m);padding:8px;border-radius:20px;background:var(--bg);box-shadow:-4px -4px 10px #fff,4px 4px 12px #a9aab0}
 .vid{aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000}.vid iframe{display:block;width:100%;height:100%;border:0}
 .info{margin-top:8px;border-radius:12px;padding:6px 12px;box-shadow:inset 2px 2px 5px #a9aab0,inset -2px -2px 5px #fff}
