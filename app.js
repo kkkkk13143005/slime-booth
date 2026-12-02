@@ -19,7 +19,8 @@ let D, songById, leave = null, review = null;
 const thumb = s => `https://i.ytimg.com/vi/${s.youtube}/hqdefault.jpg`;
 const songWords = s => [...new Set(s.lines.flatMap(l => l.w))];
 const firstLine = (s, w) => s.lines.findIndex(l => l.w.includes(w));
-const meta = w => D.words[w] || { zh: '', pos: '' };
+// 有些字在不同歌裡意思不同：歌曲檔可寫 `키=鑰匙`，播放與該歌清單只顯示這首歌裡的意思；單字本、複習卡仍顯示完整釋義。
+const meta = (w, s) => { const m = D.words[w] || { zh: '', pos: '' }; return s?.gloss?.[w] ? { ...m, zh: s.gloss[w] } : m; };
 let toastTimer;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1800); }
 async function copy(t, msg) {
@@ -117,13 +118,13 @@ function themePage(id) {
 const canSay = (w, pos) => 'speechSynthesis' in window && pos !== '文法' && !w.startsWith('-') && (speechSynthesis.getVoices().length === 0 || speechSynthesis.getVoices().some(v => /^ko/i.test(v.lang)));
 function say(w) {
   const u = new SpeechSynthesisUtterance(w), v = speechSynthesis.getVoices().find(x => /^ko/i.test(x.lang));
-  u.lang = 'ko-KR'; u.rate = 0.85; if (v) u.voice = v;
+  u.lang = 'ko-KR'; u.rate = 1; if (v) u.voice = v;
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
 const sayBtn = w => `<button class="say" data-say="${esc(w)}" aria-label="聽 ${esc(w)} 的發音">${icon('Speaker', 22)}</button>`;
 document.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) { e.stopPropagation(); say(b.dataset.say); } }, true);
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
-const wordRow = (w, extra = '') => { const m = meta(w), r = store.word(w), sp = canSay(w, m.pos); return `<div class="wrow${sp ? ' has-say' : ''}"><button class="card row" data-w="${esc(w)}" style="position:relative"><span class="grow"><span class="ko big">${esc(w)}</span><br>${esc(m.zh)}${r?.note ? `<br><span class="note muted">${esc(r.note)}</span>` : ''}</span>${extra || `<span class="muted${r?.saved ? ' mark' : ''}">${esc(m.pos)}</span>`}</button>${sp ? sayBtn(w) : ''}</div>`; };
+const wordRow = (w, extra = '', s) => { const m = meta(w, s), r = store.word(w), sp = canSay(w, m.pos); return `<div class="wrow${sp ? ' has-say' : ''}"><button class="card row" data-w="${esc(w)}" style="position:relative"><span class="grow"><span class="ko big">${esc(w)}</span><br>${esc(m.zh)}${r?.note ? `<br><span class="note muted">${esc(r.note)}</span>` : ''}</span>${extra || `<span class="muted${r?.saved ? ' mark' : ''}">${esc(m.pos)}</span>`}</button>${sp ? sayBtn(w) : ''}</div>`; };
 
 function songPage(id) {
   const s = songById[id]; if (!s) return go('#/songs');
@@ -133,7 +134,7 @@ function songPage(id) {
   <div><h1 class="ko">${esc(s.title)}</h1><span class="muted">${esc(s.artist)}</span></div><p>${esc(s.note)}</p>
   <div class="tags"><span class="tag">${esc(s.level)}</span>${s.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
   <div class="two2"><a class="pill on" href="#/play/${s.id}">${icon('Play', 12)}開始練</a><button class="pill" id="al">${icon('Plus', 12)}加入我的歌單</button></div>
-  ${sec(`這首歌的單字（${ws.length}）`)}${ws.map(w => wordRow(w)).join('')}</div>`;
+  ${sec(`這首歌的單字（${ws.length}）`)}${ws.map(w => wordRow(w, '', s)).join('')}</div>`;
   bindWords(s.id, () => songPage(id));
   if (!queue.includes(id)) setQueue(D.songs);
   $('#al').onclick = () => listSheet(id);
@@ -157,7 +158,7 @@ function nameSheet(title, value, done) {
 function bindWords(songId, redraw) {
   app.querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
     const w = b.dataset.w, r = store.word(w), sid = songId || r?.song;
-    wordSheet(w, sid, songId ? firstLine(songById[songId], w) : r?.line ?? 0, true, redraw);
+    wordSheet(w, sid, songId ? firstLine(songById[songId], w) : r?.line ?? 0, true, redraw, songId ? songById[songId] : null);
   });
 }
 
@@ -253,8 +254,8 @@ function openSheet(html, onClose) {
 function closeSheet() { if (sheet.hidden) return; sheet.hidden = true; sheet.innerHTML = ''; const f = sheetClose; sheetClose = null; f?.(); if (sheetFrom?.isConnected) sheetFrom.focus({ preventScroll: true }); }
 addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 
-function wordSheet(w, song, line, listen, onClose) {
-  const m = meta(w), r = store.word(w);
+function wordSheet(w, song, line, listen, onClose, ctx) {
+  const m = meta(w, ctx), r = store.word(w);
   openSheet(`<div class="row"><span class="ko big grow">${esc(w)}</span><button class="x" aria-label="關閉">${icon('Close', 18)}</button></div><p>${esc(m.zh)} <span class="muted">· ${esc(m.pos)}</span></p>
   <textarea placeholder="這個單字的筆記…" aria-label="單字筆記">${esc(r?.note || '')}</textarea>
   <div class="tags"><button class="pill" id="sv"></button><button class="pill" id="cp">複製單字</button>${listen && songById[song] ? '<button class="pill" id="ls">回到那一句聽</button>' : ''}</div>`, onClose);
@@ -296,7 +297,7 @@ function play(id, start) {
   const seek = t => { lastSeek = performance.now(); time = t; yt?.seekTo(t, true); };
   const goLine = i => { i = Math.max(0, Math.min(L.length - 1, i)); loop.moved(i); seek(seekTarget(L, i)); yt?.playVideo(); draw(); };
 
-  const card = w => `<button class="w${store.word(w)?.saved ? ' saved' : ''}" data-c="${esc(w)}"><span class="ko">${esc(w)}</span>${esc(meta(w).zh)}</button>`;
+  const card = w => `<button class="w${store.word(w)?.saved ? ' saved' : ''}" data-c="${esc(w)}"><span class="ko">${esc(w)}</span>${esc(meta(w, s).zh)}</button>`;
   function stage() {
     const i = cur();
     if (all) {
@@ -316,7 +317,7 @@ function play(id, start) {
     let timer = 0; const w = b.dataset.c, line = cur();
     b.onclick = e => {
       if (timer) { clearTimeout(timer); timer = 0; const on = store.toggle(w, s.id, line); b.classList.toggle('saved', on); toast(on ? '已收藏' : '已取消收藏'); return; }
-      const open = () => { timer = 0; if (!dead) wordSheet(w, s.id, line, false, () => { if (!dead) stage(); }); };
+      const open = () => { timer = 0; if (!dead) wordSheet(w, s.id, line, false, () => { if (!dead) stage(); }, s); };
       if (e.detail === 0) open(); else timer = setTimeout(open, 280); // 鍵盤操作直接開
     };
   }
