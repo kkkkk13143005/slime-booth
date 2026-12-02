@@ -113,7 +113,17 @@ function themePage(id) {
   });
 }
 
-const wordRow = (w, extra = '') => { const m = meta(w), r = store.word(w); return `<button class="card row" data-w="${esc(w)}" style="position:relative"><span class="grow"><span class="ko big">${esc(w)}</span><br>${esc(m.zh)}${r?.note ? `<br><span class="note muted">${esc(r.note)}</span>` : ''}</span>${extra || `<span class="muted${r?.saved ? ' mark' : ''}">${esc(m.pos)}</span>`}</button>`; };
+// 發音：用裝置內建的韓文語音；文法卡不唸，沒有韓文語音的裝置不顯示喇叭。
+const canSay = (w, pos) => 'speechSynthesis' in window && pos !== '文法' && !w.startsWith('-') && (speechSynthesis.getVoices().length === 0 || speechSynthesis.getVoices().some(v => /^ko/i.test(v.lang)));
+function say(w) {
+  const u = new SpeechSynthesisUtterance(w), v = speechSynthesis.getVoices().find(x => /^ko/i.test(x.lang));
+  u.lang = 'ko-KR'; u.rate = 0.85; if (v) u.voice = v;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+const sayBtn = w => `<button class="say" data-say="${esc(w)}" aria-label="聽 ${esc(w)} 的發音">${icon('Speaker', 22)}</button>`;
+document.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) { e.stopPropagation(); say(b.dataset.say); } }, true);
+if ('speechSynthesis' in window) speechSynthesis.getVoices();
+const wordRow = (w, extra = '') => { const m = meta(w), r = store.word(w), sp = canSay(w, m.pos); return `<div class="wrow${sp ? ' has-say' : ''}"><button class="card row" data-w="${esc(w)}" style="position:relative"><span class="grow"><span class="ko big">${esc(w)}</span><br>${esc(m.zh)}${r?.note ? `<br><span class="note muted">${esc(r.note)}</span>` : ''}</span>${extra || `<span class="muted${r?.saved ? ' mark' : ''}">${esc(m.pos)}</span>`}</button>${sp ? sayBtn(w) : ''}</div>`; };
 
 function songPage(id) {
   const s = songById[id]; if (!s) return go('#/songs');
@@ -184,7 +194,7 @@ function reviewPage() {
   }
   const m = meta(w), r = store.word(w), s = songById[r.song];
   app.innerHTML = `<div class="review"><div class="row"><h1 class="grow">單字複習</h1><span>${review.pos + 1} / ${review.queue.length}</span></div>
-  <div class="flip" id="fl" role="button" tabindex="0"><span class="front">${esc(w)}</span>${review.flipped ? `<span class="gloss">${esc(m.zh)}</span><span class="muted">${esc(m.pos)}</span>${r.note ? `<span class="note muted">${esc(r.note)}</span>` : ''}${s ? `<button class="pill" id="ls">回到那一句聽</button><span class="muted">${esc(s.title)} · ${esc(s.artist)}</span>` : ''}` : '<span class="muted">點一下看意思</span>'}</div>
+  <div class="flip" id="fl" role="button" tabindex="0"><span class="front">${esc(w)}</span>${canSay(w, m.pos) ? sayBtn(w) : ''}${review.flipped ? `<span class="gloss">${esc(m.zh)}</span><span class="muted">${esc(m.pos)}</span>${r.note ? `<span class="note muted">${esc(r.note)}</span>` : ''}${s ? `<button class="pill" id="ls">回到那一句聽</button><span class="muted">${esc(s.title)} · ${esc(s.artist)}</span>` : ''}` : '<span class="muted">點一下看意思</span>'}</div>
   <div class="two"><button id="no">還不熟</button><button id="ok" class="on">記得了</button></div></div>`;
   const flip = () => { review.flipped = !review.flipped; reviewPage(); };
   $('#fl').onclick = flip;
