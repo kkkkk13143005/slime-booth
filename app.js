@@ -297,8 +297,7 @@ function guide() {
   <div class="row brand"><img src="img/walk-1.webp" alt=""><h1>使用說明</h1></div>
   <div class="card big-idea"><b>最重要的一件事</b><p>不用排計畫，也不用一次學很多。多聽歌、多看字，讓自己常常碰到韓文，就會慢慢變強！</p></div>
 
-  <nav class="toc" aria-label="目錄"><button data-go="g-start"><span class="fold-ic">${icon('Play', 18)}</span>三步驟上手</button><button data-go="g-feat"><span class="fold-ic">${icon('Lines', 18)}</span>特色功能</button><button data-go="g-use"><span class="fold-ic">${icon('Mic', 18)}</span>活用方式</button><button data-go="g-tip"><span class="fold-ic">${icon('Star', 18)}</span>小技巧</button><button data-go="g-faq"><span class="fold-ic">${icon('Notebook', 18)}</span>常見問題</button></nav>
-  <details class="fold" id="g-start" open><summary><span class="fold-ic">${icon('Play', 18)}</span><span class="grow"><b>三步驟上手</b><br><span class="muted">第一次來先看這裡</span></span><i class="chev"></i></summary><div class="fold-body">
+  <details class="fold" id="g-start"><summary><span class="fold-ic">${icon('Play', 18)}</span><span class="grow"><b>三步驟上手</b><br><span class="muted">第一次來先看這裡</span></span><i class="chev"></i></summary><div class="fold-body">
   <h2 class="step"><span>1</span>挑一首歌</h2>
   <p>從「歌單」找歌。可以搜歌名、歌手，也可以直接搜想學的單字，看看哪首歌有用到。</p>
   ${shot('step1-songs', '歌單頁截圖', [[1, 7, 7], [2, 7, 13.4], [3, 54, 13.4], [4, 7, 22.5]])}
@@ -406,7 +405,6 @@ function guide() {
   </div></details>
   <a class="pill on" href="#/songs" style="align-self:center">${icon('Play', 12)}開始挑歌</a>
   </div>`;
-  app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const d = document.getElementById(b.dataset.go); d.open = true; d.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
 }
 
 // ---- 面板 ----
