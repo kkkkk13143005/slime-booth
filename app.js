@@ -297,6 +297,8 @@ function guide() {
   <div class="row brand"><img src="img/walk-1.webp" alt=""><h1>使用說明</h1></div>
   <div class="card big-idea"><b>最重要的一件事</b><p>不用排計畫，也不用一次學很多。多聽歌、多看字，讓自己常常碰到韓文，就會慢慢變強！</p></div>
 
+  <nav class="toc" aria-label="目錄"><button data-go="g-start"><span class="fold-ic">${icon('Play', 18)}</span>三步驟上手</button><button data-go="g-feat"><span class="fold-ic">${icon('Lines', 18)}</span>特色功能</button><button data-go="g-use"><span class="fold-ic">${icon('Mic', 18)}</span>活用方式</button><button data-go="g-tip"><span class="fold-ic">${icon('Star', 18)}</span>小技巧</button><button data-go="g-faq"><span class="fold-ic">${icon('Notebook', 18)}</span>常見問題</button></nav>
+  <details class="fold" id="g-start" open><summary><span class="fold-ic">${icon('Play', 18)}</span><span class="grow"><b>三步驟上手</b><br><span class="muted">第一次來先看這裡</span></span><i class="chev"></i></summary><div class="fold-body">
   <h2 class="step"><span>1</span>挑一首歌</h2>
   <p>從「歌單」找歌。可以搜歌名、歌手，也可以直接搜想學的單字，看看哪首歌有用到。</p>
   ${shot('step1-songs', '歌單頁截圖', [[1, 7, 7], [2, 7, 13.4], [3, 54, 13.4], [4, 7, 22.5]])}
@@ -312,14 +314,16 @@ function guide() {
   <div class="tapdemo" aria-hidden="true"><div class="w saved demo-w"><span class="ko">아픔</span>痛苦<i class="finger"></i></div><span class="demo-toast">已收藏</span></div>
   <p class="muted">只點一下，會打開這個字的說明和發音。</p>
 
-  <h2 class="part">特色功能</h2>
+  </div></details>
+  <details class="fold" id="g-feat"><summary><span class="fold-ic">${icon('Lines', 18)}</span><span class="grow"><b>特色功能</b><br><span class="muted">單字一覽、練唱工具、複習、筆記</span></span><i class="chev"></i></summary><div class="fold-body">
 
-  <h3>整首單字一覽</h3>
+  <details class="sub"><summary>整首單字一覽<i class="chev"></i></summary><div class="sub-body">
   <p>想先預習、或找某個字在哪一句？打開「整首單字」，每一句的單字一次列出來，點一句就跳過去聽。</p>
   ${shot('feat-all', '整首單字截圖', [[1, 7, 41], [2, 31, 85]])}
   ${legend(['每一句的單字，前面的數字是第幾句', '按這顆在「單字卡」和「整首單字」之間切換'])}
 
-  <h3>練唱工具</h3>
+  </div></details>
+  <details class="sub"><summary>練唱工具<i class="chev"></i></summary><div class="sub-body">
   <p>聽不清楚、跟不上，就用這些按鍵慢慢練：</p>
   <div class="abdemo" aria-hidden="true"><div class="ab-track"><b class="ab-a">A</b><b class="ab-b">B</b><img src="img/walk-1.webp" alt=""></div><span class="muted">按 A、再按 B，就在這一段來回重播</span></div>
   <ul class="tools">
@@ -330,21 +334,26 @@ function guide() {
     <li><span class="kbd">${icon('Previous', 18)}</span>上一句、下一句：直接跳句</li>
   </ul>
 
-  <h3>單字本與複習</h3>
+  </div></details>
+  <details class="sub"><summary>單字本與複習<i class="chev"></i></summary><div class="sub-body">
   <p>收藏的字都在「單字本」。按「開始複習」翻卡：先想意思，點一下看答案，再選「記得了」或「還不熟」。</p>
   <div class="phones">${shot('feat-words', '單字本截圖', [[1, 84, 4.5], [2, 55, 26]])}${shot('feat-review', '複習截圖', [[3, 22, 39], [4, 50, 89]])}</div>
   ${legend(['開始複習', '每個字記得了沒，一眼看得到', '先想意思，點一下翻到答案', '還不熟的字，下一輪會再出現'])}
 
-  <h3>歌曲筆記與查歌詞</h3>
+  </div></details>
+  <details class="sub"><summary>歌曲筆記與查歌詞<i class="chev"></i></summary><div class="sub-body">
   <p>播放時按「歌曲筆記」，可以寫下這首歌想記住的地方，也能查韓文歌詞和中文翻譯。寫過的筆記，都會整理在單字本的「歌曲筆記」分頁。</p>
   <div class="phones">${shot('feat-notes', '歌曲筆記截圖', [[1, 7, 66], [2, 7, 76]])}${shot('feat-notebook', '歌曲筆記分頁截圖', [[3, 62, 10], [4, 7, 29]])}</div>
   ${legend(['查歌詞：開 Naver 看韓文歌詞、開 Google 找中文翻譯', '筆記會自動存檔', '單字本的「歌曲筆記」分頁', '點開就能改，也能直接去練這首'])}
 
-  <h3>歌曲頁：查歌詞、分享、自己的歌單</h3>
+  </div></details>
+  <details class="sub"><summary>歌曲頁：查歌詞、分享、自己的歌單<i class="chev"></i></summary><div class="sub-body">
   ${shot('feat-song', '歌曲頁截圖', [[1, 72, 25], [2, 86, 25], [3, 62, 51]])}
   ${legend(['查歌詞', '分享給朋友：貼到 Threads、LINE 會出現這首歌的預覽圖', '加入我的歌單：把想練的歌收在一起，也能分享整個歌單'])}
 
-  <h2 class="part">活用方式</h2>
+  </div></details>
+  </div></details>
+  <details class="fold" id="g-use"><summary><span class="fold-ic">${icon('Mic', 18)}</span><span class="grow"><b>活用方式</b><br><span class="muted">一首歌練一週、不同時間的用法</span></span><i class="chev"></i></summary><div class="fold-body">
   <div class="card big-idea"><p>練多少都可以，沒有標準答案。只要多聽歌、多看字，常常碰到韓文，耳朵和眼睛就會慢慢習慣。</p></div>
 
   <h3>一首歌練一週（參考就好）</h3>
@@ -363,24 +372,29 @@ function guide() {
     <div class="card"><b>搭配家教課</b><p>上課前先練指定的歌，課後把學到的文法寫進歌曲筆記，下次上課拿出來問。</p></div>
   </div>
 
-  <h2 class="part">小技巧</h2>
+  </div></details>
+  <details class="fold" id="g-tip"><summary><span class="fold-ic">${icon('Star', 18)}</span><span class="grow"><b>小技巧</b><br><span class="muted">加入主畫面、收起導航列、備份</span></span><i class="chev"></i></summary><div class="fold-body">
 
-  <h3>加入主畫面，像 App 一樣全螢幕</h3>
+  <details class="sub"><summary>加入主畫面，像 App 一樣全螢幕<i class="chev"></i></summary><div class="sub-body">
   <p>沒有網址列和工具列，畫面更大，資料也比較不會被手機清掉。</p>
   <div class="uses">
     <div class="card"><b>iPhone（Safari）</b><ol class="steps"><li>點下方的分享 <span class="kbd small">${icon('Share', 14)}</span></li><li>往下滑，選「加入主畫面」</li><li>按右上角「新增」</li></ol></div>
     <div class="card"><b>Android（Chrome）</b><ol class="steps"><li>點右上角 ⋮</li><li>選「加到主畫面」或「安裝應用程式」</li><li>按「新增」</li></ol></div>
   </div>
 
-  <h3>播放時收起導航列</h3>
+  </div></details>
+  <details class="sub"><summary>播放時收起導航列<i class="chev"></i></summary><div class="sub-body">
   <p>播放頁底部只留一條小把手，畫面更大。點一下或往上滑就會出現，可以在個人中心關掉。</p>
   <div class="navdemo" aria-hidden="true"><div class="nd-screen"></div><div class="nd-grip"><i></i></div><div class="nd-nav">${['Home', 'Mic', 'Book', 'Person'].map(i => icon(i, 22)).join('')}</div><i class="finger"></i></div>
 
-  <h3>記得偶爾備份</h3>
+  </div></details>
+  <details class="sub"><summary>記得偶爾備份<i class="chev"></i></summary><div class="sub-body">
   <p>單字和筆記只存在這支手機的瀏覽器裡。換手機前，先到個人中心「備份成檔案」，到新手機再「從備份還原」。</p>
   ${shot('tip-backup', '個人中心截圖', [[1, 5, 63.5]])}
 
-  <h2 class="part">常見問題</h2>
+  </div></details>
+  </div></details>
+  <details class="fold" id="g-faq"><summary><span class="fold-ic">${icon('Notebook', 18)}</span><span class="grow"><b>常見問題</b><br><span class="muted">影片不能播、單字會不會不見…</span></span><i class="chev"></i></summary><div class="fold-body">
   <div class="faq">
     <details><summary>影片不能播放？</summary><p>有些 MV 官方不開放在其他網站播放，按影片裡的「YouTube에서 보기」到 YouTube 看。網路不穩時，重新整理一下。</p></details>
     <details><summary>為什麼網站沒有整首歌詞？</summary><p>歌詞的版權屬於原作者，這裡只放單字卡和文法重點。歌詞請看影片的韓文字幕，或按「查歌詞」。</p></details>
@@ -389,8 +403,10 @@ function guide() {
     <details><summary>收藏的單字會不見嗎？</summary><p>清除瀏覽資料，或 iPhone 太久沒開網站，資料可能被清掉。加入主畫面、偶爾備份就比較安心。</p></details>
     <details><summary>想練的歌沒有？</summary><p>歡迎到 IG 許願，我會陸續加歌。</p></details>
   </div>
+  </div></details>
   <a class="pill on" href="#/songs" style="align-self:center">${icon('Play', 12)}開始挑歌</a>
   </div>`;
+  app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const d = document.getElementById(b.dataset.go); d.open = true; d.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
 }
 
 // ---- 面板 ----

@@ -150,3 +150,24 @@ textarea{width:100%;min-height:84px;border:1px solid var(--line);border-radius:1
 @keyframes nd{0%,26%{transform:translateY(100%)}34%,80%{transform:none}90%,100%{transform:translateY(100%)}}
 .faq{display:grid;gap:8px}.faq details{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px}.faq summary{cursor:pointer}.faq details p{margin-top:8px;color:var(--muted)}
 @media(prefers-reduced-motion:reduce){.ab-track img,.nd-nav,.navdemo .finger{animation:none}.nd-nav{transform:none}}
+
+/* 使用說明：目錄＋可展開段落 */
+.toc{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.toc button{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font:inherit;color:var(--ink);text-align:left}
+.toc button:first-child{grid-column:1/-1;background:var(--ink);color:#fff;border-color:var(--ink)}
+.fold-ic{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--bg)}
+.toc button:first-child .fold-ic{background:#ffffff26}
+.fold{background:var(--surface);border:1px solid var(--line);border-radius:16px;scroll-margin-top:12px}
+.fold>summary{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;list-style:none}
+.fold>summary::-webkit-details-marker,.sub>summary::-webkit-details-marker{display:none}
+.fold>summary b{font-weight:400;font-size:18px}.fold>summary .grow{flex:1;min-width:0}
+.chev{flex:none;width:12px;height:8px;background:var(--ink);clip-path:polygon(0 0,100% 0,50% 100%);transition:transform .2s}
+details[open]>summary .chev{transform:rotate(180deg)}
+.fold-body{display:grid;gap:12px;padding:0 14px 16px}
+.sub{border-top:1px dashed var(--line)}
+.sub>summary{display:flex;align-items:center;gap:8px;padding:12px 0;cursor:pointer;list-style:none;font-size:16px}
+.sub>summary::before{content:"";flex:none;width:8px;height:8px;background:var(--coral);border:1.5px solid var(--ink)}
+.sub>summary .chev{margin-left:auto}
+.sub-body{display:grid;gap:12px;padding-bottom:14px}
+.fold .guide h2.step,.fold h2.step{margin-top:4px}
+@media(prefers-reduced-motion:reduce){.chev{transition:none}}
