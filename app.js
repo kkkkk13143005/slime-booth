@@ -1,5 +1,5 @@
-import { indexAt, seekTarget, repeatJump, Loop, Store, Review, END_MODES, nextIn, streak, shareHash, parseShare, wordsCsv, byNewest, isNew, NEW_LIST_DAYS } from './core.js';
-import { icon } from './icons.js';
+import { indexAt, seekTarget, repeatJump, Loop, Store, Review, END_MODES, nextIn, streak, shareHash, parseShare, wordsCsv, byNewest, isNew, NEW_LIST_DAYS } from './core.js?v=723533f8';
+import { icon } from './icons.js?v=02d74f3e';
 
 /** 首頁夯歌榜用的歌單名稱（songs-src 的 playlist）。 */
 const HOT = '2026年K歌熱門';
