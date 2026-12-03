@@ -64,8 +64,12 @@ export class Store {
   saved() {
     return Object.entries(this.data.words).filter(([, r]) => r.saved).map(([w, r]) => ({ w, ...r })).sort((a, b) => b.created - a.created);
   }
-  song(id) { return (Object.hasOwn(this.data.songs, id) && this.data.songs[id]) || { at: 0, line: -1, memo: '' }; }
+  song(id) { return (Object.hasOwn(this.data.songs, id) && this.data.songs[id]) || { at: 0, line: -1, memo: '', memoAt: 0 }; }
   setSong(id, patch) { this.data.songs[id] = { ...this.song(id), ...patch }; this.save(); }
+  /** 歌曲筆記：寫入時記下時間，單字本的「歌曲筆記」分頁依這個排。 */
+  setMemo(id, memo) { this.setSong(id, { memo, memoAt: this.now() }); }
+  /** 有寫筆記的歌，最近改過的在前。 */
+  notes() { return Object.entries(this.data.songs).filter(([, s]) => s.memo.trim()).map(([id, s]) => ({ id, memo: s.memo, at: s.memoAt || 0 })).sort((a, b) => b.at - a.at); }
   // 自訂歌單：只放網站上有的歌。
   lists() { return this.data.lists; }
   list(id) { return this.data.lists.find(l => l.id === id) || null; }
@@ -120,7 +124,7 @@ function clean(o) {
     out.words[w] = { saved: !!r.saved, note: str(r.note), known: !!r.known, at: num(r.at), song: str(r.song), line: num(r.line), created: num(r.created) };
   out.days = [...new Set((Array.isArray(o?.days) ? o.days : []).filter(d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d)))].sort().slice(-400);
   for (const [id, s] of Object.entries(o?.songs || {})) if (s && typeof s === 'object')
-    out.songs[id] = { at: num(s.at), line: num(s.line, -1), memo: str(s.memo) };
+    out.songs[id] = { at: num(s.at), line: num(s.line, -1), memo: str(s.memo), memoAt: num(s.memoAt) };
   return out;
 }
 

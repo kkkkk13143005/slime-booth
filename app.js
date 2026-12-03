@@ -184,23 +184,38 @@ function bindWords(songId, redraw) {
   });
 }
 
-let query = '';
+let query = '', wordsTab = 'words'; // 分頁只在這次開網站時記住，重新打開一律從「單字」開始
 function words() {
   drawNav('words');
-  const all = store.saved();
-  app.innerHTML = `<div class="page"><div class="row"><h1 class="grow">單字本</h1>${all.length ? '<button class="pill on" id="rv">開始複習</button>' : ''}</div>
-  ${all.length ? `<label class="search">${icon('Search', 16)}<input type="search" placeholder="搜尋單字、意思或筆記" aria-label="搜尋單字" value="${esc(query)}"></label><div id="wl" class="stack"></div>` : empty('練歌時在單字卡上點兩下，<br>單字就會收到這裡。')}</div>`;
-  if (!all.length) return;
-  $('#rv').onclick = () => startReview(store.saved());
+  const all = store.saved(), notes = wordsTab === 'notes';
+  app.innerHTML = `<div class="page"><div class="row"><h1 class="grow">單字本</h1>${!notes && all.length ? '<button class="pill on" id="rv">開始複習</button>' : ''}</div>
+  <div class="seg" role="tablist" aria-label="單字本分頁"><button role="tab" data-t="words" aria-selected="${!notes}">單字</button><button role="tab" data-t="notes" aria-selected="${notes}">歌曲筆記</button></div>
+  <label class="search">${icon('Search', 16)}<input type="search" placeholder="${notes ? '搜尋歌名、歌手或筆記' : '搜尋單字、意思或筆記'}" aria-label="${notes ? '搜尋歌曲筆記' : '搜尋單字'}" value="${esc(query)}"></label><div id="wl" class="stack"></div></div>`;
+  app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { if (wordsTab !== b.dataset.t) { wordsTab = b.dataset.t; words(); } });
+  if ($('#rv')) $('#rv').onclick = () => startReview(store.saved());
   const list = () => {
     const q = query.trim().toLowerCase();
-    const shown = store.saved().filter(r => [r.w, meta(r.w).zh, r.note].some(x => x.toLowerCase().includes(q)));
-    $('#wl').innerHTML = shown.map(r => wordRow(r.w, `<span class="muted">${r.known ? '記得了' : '還不熟'}</span>`)).join('') || empty('找不到符合的單字。');
+    if (notes) {
+      const shown = store.notes().filter(n => songById[n.id] && [songById[n.id].title, songById[n.id].artist, n.memo].some(x => x.toLowerCase().includes(q)));
+      $('#wl').innerHTML = shown.map(n => noteCard(songById[n.id], n)).join('') || empty(store.notes().length ? '找不到符合的筆記。' : '練歌時按播放頁的筆記按鈕，<br>就能寫下這首歌的筆記。');
+      $('#wl').querySelectorAll('.memo > button').forEach(b => b.onclick = () => {
+        const c = b.parentElement, open = c.classList.toggle('open'); b.setAttribute('aria-expanded', open);
+        if (open) $('textarea', c).focus();
+      });
+      $('#wl').querySelectorAll('.memo textarea').forEach(t => t.oninput = () => {
+        store.setMemo(t.dataset.id, t.value); $('.pv', t.closest('.memo')).textContent = t.value;
+      });
+      return;
+    }
+    const shown = all.filter(r => [r.w, meta(r.w).zh, r.note].some(x => x.toLowerCase().includes(q)));
+    $('#wl').innerHTML = shown.map(r => wordRow(r.w, `<span class="muted">${r.known ? '記得了' : '還不熟'}</span>`)).join('') || empty(all.length ? '找不到符合的單字。' : '練歌時在單字卡上點兩下，<br>單字就會收到這裡。');
     bindWords(null, words);
   };
   $('input').oninput = e => { query = e.target.value; list(); };
   list();
 }
+const noteCard = (s, n) => `<div class="card memo"><button aria-expanded="false"><img src="${thumb(s)}" alt="" loading="lazy"><span><b class="t">${esc(s.title)}</b><span class="muted t">${dayLabel(n.at || Date.now())} · ${esc(s.artist)}</span><span class="pv">${esc(n.memo)}</span></span></button>
+  <div class="ed"><textarea data-id="${s.id}" aria-label="${esc(s.title)} 的筆記">${esc(n.memo)}</textarea><div class="row"><span class="muted grow">會自動存檔。</span><a class="pill on" href="#/play/${s.id}">${icon('Play', 12)}去練這首</a></div></div></div>`;
 
 function startReview(list) { review = new Review(list); go('#/review'); }
 function reviewPage() {
@@ -377,7 +392,7 @@ function play(id, start) {
   $('#kl').onclick = e => { all = !all; e.currentTarget.setAttribute('aria-pressed', all); draw(true); };
   $('#kn').onclick = () => {
     openSheet(`<div class="row"><h1 class="grow">歌曲筆記</h1><button class="x" aria-label="關閉">${icon('Close', 18)}</button></div>${lyricLinks(s)}<textarea style="min-height:160px" placeholder="寫下這首歌想記住的地方…" aria-label="歌曲筆記">${esc(store.song(s.id).memo)}</textarea><p class="muted">會自動存檔。</p>`);
-    $('textarea', sheet).oninput = ev => store.setSong(s.id, { memo: ev.target.value });
+    $('textarea', sheet).oninput = ev => store.setMemo(s.id, ev.target.value);
   };
   $('#kr').onclick = () => { loop.toggleOne(cur()); draw(true); };
   $('#ka').onclick = () => {
