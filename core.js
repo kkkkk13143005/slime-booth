@@ -42,7 +42,7 @@ export class Loop {
 export class Store {
   constructor(storage, now = Date.now) {
     this.storage = storage; this.now = now;
-    this.data = { words: {}, songs: {}, lists: [], days: [], prefs: { end: 'stop', navHide: true } };
+    this.data = { words: {}, songs: {}, lists: [], days: [], prefs: { end: 'stop', navHide: true, guide: false } };
     try { this.data = clean(JSON.parse(storage.getItem(KEY))); } catch { /* 第一次開，或被瀏覽器擋住 */ }
   }
   save() { try { this.storage.setItem(KEY, JSON.stringify(this.data)); return true; } catch { return false; } }
@@ -94,6 +94,9 @@ export class Store {
   get endMode() { return this.data.prefs.end; }
   set endMode(m) { this.data.prefs.end = m; this.save(); }
   /** 播放時收起導航列（預設開，小手機比較有空間）。 */
+  /** 看過使用說明，首頁就不再顯示「第一次來？」。 */
+  get guideSeen() { return this.data.prefs.guide; }
+  set guideSeen(on) { this.data.prefs.guide = !!on; this.save(); }
   get navHide() { return this.data.prefs.navHide; }
   set navHide(on) { this.data.prefs.navHide = !!on; this.save(); }
   export() { return JSON.stringify({ app: 'SlimeBoothWeb', version: 1, ...this.data }, null, 1); }
@@ -117,7 +120,7 @@ export function nextIn(queue, id) { const i = queue.indexOf(id); return i >= 0 &
 /** 只收格式正確的欄位，備份檔被改壞也不會讓網頁壞掉。 */
 function clean(o) {
   const num = (x, d = 0) => (Number.isFinite(x) ? x : d), str = x => (typeof x === 'string' ? x : '');
-  const out = { words: {}, songs: {}, lists: [], days: [], prefs: { end: END_MODES.includes(o?.prefs?.end) ? o.prefs.end : 'stop', navHide: o?.prefs?.navHide !== false } };
+  const out = { words: {}, songs: {}, lists: [], days: [], prefs: { end: END_MODES.includes(o?.prefs?.end) ? o.prefs.end : 'stop', navHide: o?.prefs?.navHide !== false, guide: o?.prefs?.guide === true } };
   for (const l of Array.isArray(o?.lists) ? o.lists : []) if (l && typeof l.id === 'string')
     out.lists.push({ id: l.id, name: str(l.name) || '我的歌單', songs: Array.isArray(l.songs) ? l.songs.filter(x => typeof x === 'string') : [] });
   for (const [w, r] of Object.entries(o?.words || {})) if (r && typeof r === 'object')

@@ -78,6 +78,7 @@ function home() {
   const words = store.saved(), unsure = words.filter(w => !w.known).length, last = recent[0];
   app.innerHTML = `<div class="page"><header class="masthead"><div class="hero"><img src="img/icon.png" alt="Slime Booth 圖示"><h1>Slime Booth</h1></div>
   <p class="tagline">聽歌培養「外語耳」，選首喜歡的歌，增加多看到韓文單字的機會，開心地與韓文培養感情吧！</p></header>
+  ${store.guideSeen ? '' : `<div class="card row first"><img src="img/walk-1.webp" alt=""><a class="grow" href="#/guide"><b>第一次來？</b><br><span class="muted">看看怎麼用 ›</span></a><button class="x" id="gx" aria-label="不再顯示">${icon('Close', 14)}</button></div>`}
   ${sec('新進歌曲', '#/songs/new')}<div class="hs">${byNewest(D.songs).slice(0, 10).map(songCard).join('')}</div>
   ${(setQueue(D.songs.filter(s => s.playlist === HOT)), '')}${sec('夯歌榜', '#/songs')}<div class="hs">${D.songs.filter(s => s.playlist === HOT).map(songCard).join('')}</div>
   ${sec('主題單字推薦')}<div class="hs">${D.themes.map(t => `<a class="card theme" href="#/theme/${t.id}"><span>${esc(t.title)}</span><span class="ko">${esc(t.words.slice(0, 3).join('、'))}</span><span class="muted">${esc(t.note)}</span></a>`).join('')}</div>
@@ -85,6 +86,7 @@ function home() {
   ${sec('單字本', '#/words')}<div class="card row">${words.length ? `<a class="grow" href="#/words">存了 ${words.length} 個單字<br><span class="muted">${unsure ? `${unsure} 個還不熟` : '全部記得了'}</span></a><button class="pill on" id="rv">開始複習</button>` : '<span class="muted">練歌時在單字卡上點兩下，單字就會收到這裡。</span>'}</div>
   ${sec('關於網站開發者')}${aboutMe()}</div>`;
   const b = $('#rv'); if (b) b.onclick = () => startReview(words);
+  if ($('#gx')) $('#gx').onclick = () => { store.guideSeen = true; $('.first').remove(); };
 }
 
 const find = { q: '', list: '', tag: '' };
@@ -264,6 +266,7 @@ function me() {
   const n = D.songs.filter(s => store.song(s.id).at).length;
   app.innerHTML = `<div class="page"><div class="row brand"><img src="img/walk-1.webp" alt=""><div><h1>個人中心</h1><a class="muted" href="#/history">練過 ${n} 首，看練習紀錄</a></div></div>
   ${stats()}
+  <a class="card row guide-link" href="#/guide"><img src="img/walk-1.webp" alt=""><span class="grow"><b>使用說明</b><br><span class="muted">看圖學會怎麼練、怎麼記</span></span>${icon('Arrow', 12)}</a>
   <div class="card"><p>單字和筆記只存在這支手機的瀏覽器裡。</p><p class="muted">太久沒開，iPhone 可能會清掉。請把網站「加入主畫面」，也可以偶爾備份。</p></div>
   <div class="card row"><div class="grow"><p>播放時收起導航列</p><p class="muted">播放頁底部只留一條把手，點一下或往上滑就會出現。</p></div><button class="pill" id="nh" role="switch" aria-checked="${store.navHide}">${store.navHide ? '開' : '關'}</button></div>
   <div class="tags"><button class="pill" id="ex">備份成檔案</button><button class="pill" id="csv">單字匯出 CSV</button><label class="pill" tabindex="0">從備份還原<input type="file" id="im" accept="application/json,.json" class="back"></label></div>
@@ -280,6 +283,114 @@ function me() {
     const f = e.target.files[0]; if (!f) return;
     try { const c = store.import(await f.text()); me(); toast(`已還原 ${c} 個單字`); } catch { toast('這個檔案不是 Slime Booth 的備份'); }
   };
+}
+
+// ---- 使用說明 ----
+// 截圖由 tools/guide/shots.mjs 自動拍；編號標註用網頁疊上去，改字不用重拍。
+const shot = (src, alt, dots) => `<figure class="phone"><img src="guide/${src}.webp" alt="${alt}" loading="lazy">${dots.map(([n, x, y]) => `<span class="dot" style="left:${x}%;top:${y}%">${n}</span>`).join('')}</figure>`;
+const legend = items => `<ol class="legend">${items.map(t => `<li>${t}</li>`).join('')}</ol>`;
+function guide() {
+  drawNav('me');
+  if (!store.guideSeen) store.guideSeen = true;
+  app.innerHTML = `<div class="page guide">
+  <a class="muted back-link" href="#/me"><span style="display:inline-block;transform:scaleX(-1)">${icon('Arrow', 10)}</span> 回個人中心</a>
+  <div class="row brand"><img src="img/walk-1.webp" alt=""><h1>使用說明</h1></div>
+  <div class="card big-idea"><b>最重要的一件事</b><p>不用排計畫，也不用一次學很多。多聽歌、多看字，讓自己常常碰到韓文，就會慢慢變強！</p></div>
+
+  <h2 class="step"><span>1</span>挑一首歌</h2>
+  <p>從「歌單」找歌。可以搜歌名、歌手，也可以直接搜想學的單字，看看哪首歌有用到。</p>
+  ${shot('step1-songs', '歌單頁截圖', [[1, 7, 7], [2, 7, 13.4], [3, 54, 13.4], [4, 7, 22.5]])}
+  ${legend(['搜尋歌名、歌手，或輸入單字找歌', '依歌單挑：歌手系列、新進歌曲、你自己建的歌單', '依程度或主題挑：戀愛、打氣、派對…', '點歌曲卡看介紹和單字，按「開始練」'])}
+
+  <h2 class="step"><span>2</span>邊看 MV 邊看單字卡</h2>
+  <p>按下播放，唱到哪一句，那一句的單字卡就會跳出來。歌詞看影片裡的韓文字幕就好。</p>
+  ${shot('step2-player', '播放頁截圖', [[1, 7, 3.5], [2, 7, 27], [3, 7, 52], [4, 7, 81.5]])}
+  ${legend(['MV 和韓文字幕（沒出現就按影片裡的 CC）', '史萊姆走到哪，就是唱到第幾句；拖曳可以跳句', '這一句的單字卡', '練唱工具：放慢、整首單字、筆記、單句重複、區間重播'])}
+
+  <h2 class="step"><span>3</span>點兩下，收進單字本</h2>
+  <p>看到不會的字，在單字卡上<b>連點兩下</b>就收藏起來，之後到「單字本」翻卡複習。</p>
+  <div class="tapdemo" aria-hidden="true"><div class="w saved demo-w"><span class="ko">아픔</span>痛苦<i class="finger"></i></div><span class="demo-toast">已收藏</span></div>
+  <p class="muted">只點一下，會打開這個字的說明和發音。</p>
+
+  <h2 class="part">特色功能</h2>
+
+  <h3>整首單字一覽</h3>
+  <p>想先預習、或找某個字在哪一句？打開「整首單字」，每一句的單字一次列出來，點一句就跳過去聽。</p>
+  ${shot('feat-all', '整首單字截圖', [[1, 7, 41], [2, 31, 85]])}
+  ${legend(['每一句的單字，前面的數字是第幾句', '按這顆在「單字卡」和「整首單字」之間切換'])}
+
+  <h3>練唱工具</h3>
+  <p>聽不清楚、跟不上，就用這些按鍵慢慢練：</p>
+  <div class="abdemo" aria-hidden="true"><div class="ab-track"><b class="ab-a">A</b><b class="ab-b">B</b><img src="img/walk-1.webp" alt=""></div><span class="muted">按 A、再按 B，就在這一段來回重播</span></div>
+  <ul class="tools">
+    <li><span class="kbd">1x</span>放慢：1 倍 → 0.75 倍 → 0.5 倍</li>
+    <li><span class="kbd">${icon('RepeatOne', 20)}</span>單句重複：同一句一直播，練到會唱</li>
+    <li><span class="kbd">AB</span>區間重播：第一次按是起點，第二次按是終點，再按一次取消</li>
+    <li><span class="kbd">${icon('EndStop', 16)}</span>播完後：停止、單曲循環、自動播下一首</li>
+    <li><span class="kbd">${icon('Previous', 18)}</span>上一句、下一句：直接跳句</li>
+  </ul>
+
+  <h3>單字本與複習</h3>
+  <p>收藏的字都在「單字本」。按「開始複習」翻卡：先想意思，點一下看答案，再選「記得了」或「還不熟」。</p>
+  <div class="phones">${shot('feat-words', '單字本截圖', [[1, 84, 4.5], [2, 55, 26]])}${shot('feat-review', '複習截圖', [[3, 22, 39], [4, 50, 89]])}</div>
+  ${legend(['開始複習', '每個字記得了沒，一眼看得到', '先想意思，點一下翻到答案', '還不熟的字，下一輪會再出現'])}
+
+  <h3>歌曲筆記與查歌詞</h3>
+  <p>播放時按「歌曲筆記」，可以寫下這首歌想記住的地方，也能查韓文歌詞和中文翻譯。寫過的筆記，都會整理在單字本的「歌曲筆記」分頁。</p>
+  <div class="phones">${shot('feat-notes', '歌曲筆記截圖', [[1, 7, 66], [2, 7, 76]])}${shot('feat-notebook', '歌曲筆記分頁截圖', [[3, 62, 10], [4, 7, 29]])}</div>
+  ${legend(['查歌詞：開 Naver 看韓文歌詞、開 Google 找中文翻譯', '筆記會自動存檔', '單字本的「歌曲筆記」分頁', '點開就能改，也能直接去練這首'])}
+
+  <h3>歌曲頁：查歌詞、分享、自己的歌單</h3>
+  ${shot('feat-song', '歌曲頁截圖', [[1, 72, 25], [2, 86, 25], [3, 62, 51]])}
+  ${legend(['查歌詞', '分享給朋友：貼到 Threads、LINE 會出現這首歌的預覽圖', '加入我的歌單：把想練的歌收在一起，也能分享整個歌單'])}
+
+  <h2 class="part">活用方式</h2>
+  <div class="card big-idea"><p>練多少都可以，沒有標準答案。只要多聽歌、多看字，常常碰到韓文，耳朵和眼睛就會慢慢習慣。</p></div>
+
+  <h3>一首歌練一週（參考就好）</h3>
+  <ol class="timeline">
+    <li><b>第 1 天</b>先聽整首，看單字卡跳出來，不用背。</li>
+    <li><b>第 2 天</b>再聽一次，把不會的字點兩下收藏。</li>
+    <li><b>第 3 天</b>用 0.75 倍和單句重複，跟著副歌唱。</li>
+    <li><b>第 4 天</b>查歌詞、看翻譯，把想記住的寫進歌曲筆記。</li>
+    <li><b>第 5 天</b>到單字本翻卡複習，再聽一次，會發現聽懂更多了。</li>
+  </ol>
+
+  <h3>不同時間的用法</h3>
+  <div class="uses">
+    <div class="card"><b>通勤、走路</b><p>戴耳機開「單句重複」，一句一句聽熟。</p></div>
+    <div class="card"><b>睡前五分鐘</b><p>打開單字本翻幾張卡就好。</p></div>
+    <div class="card"><b>搭配家教課</b><p>上課前先練指定的歌，課後把學到的文法寫進歌曲筆記，下次上課拿出來問。</p></div>
+  </div>
+
+  <h2 class="part">小技巧</h2>
+
+  <h3>加入主畫面，像 App 一樣全螢幕</h3>
+  <p>沒有網址列和工具列，畫面更大，資料也比較不會被手機清掉。</p>
+  <div class="uses">
+    <div class="card"><b>iPhone（Safari）</b><ol class="steps"><li>點下方的分享 <span class="kbd small">${icon('Share', 14)}</span></li><li>往下滑，選「加入主畫面」</li><li>按右上角「新增」</li></ol></div>
+    <div class="card"><b>Android（Chrome）</b><ol class="steps"><li>點右上角 ⋮</li><li>選「加到主畫面」或「安裝應用程式」</li><li>按「新增」</li></ol></div>
+  </div>
+
+  <h3>播放時收起導航列</h3>
+  <p>播放頁底部只留一條小把手，畫面更大。點一下或往上滑就會出現，可以在個人中心關掉。</p>
+  <div class="navdemo" aria-hidden="true"><div class="nd-screen"></div><div class="nd-grip"><i></i></div><div class="nd-nav">${['Home', 'Mic', 'Book', 'Person'].map(i => icon(i, 22)).join('')}</div><i class="finger"></i></div>
+
+  <h3>記得偶爾備份</h3>
+  <p>單字和筆記只存在這支手機的瀏覽器裡。換手機前，先到個人中心「備份成檔案」，到新手機再「從備份還原」。</p>
+  ${shot('tip-backup', '個人中心截圖', [[1, 5, 63.5]])}
+
+  <h2 class="part">常見問題</h2>
+  <div class="faq">
+    <details><summary>影片不能播放？</summary><p>有些 MV 官方不開放在其他網站播放，按影片裡的「YouTube에서 보기」到 YouTube 看。網路不穩時，重新整理一下。</p></details>
+    <details><summary>為什麼網站沒有整首歌詞？</summary><p>歌詞的版權屬於原作者，這裡只放單字卡和文法重點。歌詞請看影片的韓文字幕，或按「查歌詞」。</p></details>
+    <details><summary>沒有字幕怎麼辦？</summary><p>先按影片裡的 CC 打開字幕。有些歌官方沒有韓文字幕，網站會提醒你，這時就專心聽、跟著單字卡練。</p></details>
+    <details><summary>單字卡跟歌對不太上？</summary><p>有些歌的時間是用聲音比對的，可能差一點點。可以按上一句、下一句，或拖曳史萊姆調整。發現明顯對不上，歡迎到 IG 告訴我。</p></details>
+    <details><summary>收藏的單字會不見嗎？</summary><p>清除瀏覽資料，或 iPhone 太久沒開網站，資料可能被清掉。加入主畫面、偶爾備份就比較安心。</p></details>
+    <details><summary>想練的歌沒有？</summary><p>歡迎到 IG 許願，我會陸續加歌。</p></details>
+  </div>
+  <a class="pill on" href="#/songs" style="align-self:center">${icon('Play', 12)}開始挑歌</a>
+  </div>`;
 }
 
 // ---- 面板 ----
@@ -508,7 +619,7 @@ function go(h) { if (location.hash === h) route(); else location.hash = h; }
 function route() {
   leave?.(); leave = null; sheetClose = null; closeSheet();
   const [p, a, b] = location.hash.replace(/^#\/?/, '').split('/');
-  ({ '': home, songs: () => { if (a === 'new' || (a === 'list' && b)) { find.list = a === 'new' ? 'new' : decodeURIComponent(b); find.q = ''; find.tag = ''; } songs(); }, words, me, review: reviewPage, song: () => songPage(a), history, share: () => sharePage(a, b), theme: () => themePage(a), play: () => play(a, b === undefined ? null : Number(b)) }[p] || home)();
+  ({ '': home, songs: () => { if (a === 'new' || (a === 'list' && b)) { find.list = a === 'new' ? 'new' : decodeURIComponent(b); find.q = ''; find.tag = ''; } songs(); }, words, me, review: reviewPage, guide, song: () => songPage(a), history, share: () => sharePage(a, b), theme: () => themePage(a), play: () => play(a, b === undefined ? null : Number(b)) }[p] || home)();
   scrollTo(0, 0);
 }
 try {
