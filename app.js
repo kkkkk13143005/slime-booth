@@ -106,7 +106,7 @@ function songs() {
     setQueue(shown);
     $('#sr').innerHTML = shown.map(songCard).join('') || empty(my ? '這個歌單還是空的。到歌曲頁按「加入我的歌單」。' : '找不到符合的歌。');
     const series = D.lists?.[find.list];
-    $('#mine').innerHTML = my ? '<button class="pill" id="sh">分享</button><button class="pill" id="rn">改名</button><button class="pill" id="rm">刪除歌單</button>' : series ? '<button class="pill" id="sh">分享這個歌單</button>' : '';
+    $('#mine').innerHTML = my ? `<button class="ib" id="sh" aria-label="分享這個歌單">${icon('Share', 20)}</button><button class="pill" id="rn">改名</button><button class="pill" id="rm">刪除歌單</button>` : series ? '<button class="pill" id="sh">分享這個歌單</button>' : '';
     if (series) $('#sh').onclick = () => shareLink(`p/${series}.html`, `${find.list}｜Slime Booth 歌單`);
     if (!my) return;
     $('#sh').onclick = () => shareList(my);
@@ -151,7 +151,7 @@ function songPage(id) {
   drawNav('songs');
   const ws = songWords(s);
   app.innerHTML = `<div class="page"><img src="${thumb(s)}" alt="" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;background:var(--soft)">
-  <div class="row"><div class="grow"><h1 class="ko">${esc(s.title)}</h1><span class="muted">${esc(s.artist)}</span></div><button class="pill" id="shs">分享</button></div><p>${esc(s.note)}</p>
+  <div class="row"><div class="grow"><h1 class="ko">${esc(s.title)}</h1><span class="muted">${esc(s.artist)}</span></div><button class="ib" id="shs" aria-label="分享這首歌">${icon('Share', 20)}</button></div><p>${esc(s.note)}</p>
   <div class="tags"><span class="tag">${esc(s.level)}</span>${s.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
   <div class="two2"><a class="pill on" href="#/play/${s.id}">${icon('Play', 12)}開始練</a><button class="pill" id="al">${icon('Plus', 12)}加入我的歌單</button></div>
   ${sec(`這首歌的單字（${ws.length}）`)}${ws.map(w => wordRow(w, '', s)).join('')}</div>`;
