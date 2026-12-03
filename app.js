@@ -34,11 +34,29 @@ async function copy(t, msg) {
 
 // ---- 頁面 ----
 const TABS = [['', 'Home', '首頁', '--yellow'], ['songs', 'Mic', '歌單', '--coral'], ['words', 'Book', '單字本', '--mint'], ['me', 'Person', '個人中心', '--blue']];
+// 播放頁可收起導航列：底部只留一條把手，點一下或往上滑叫出來，4 秒沒動或點別處就收回。
+let navTimer;
+function navOpen(on) {
+  clearTimeout(navTimer); nav.classList.toggle('open', on);
+  $('#grip')?.setAttribute('aria-expanded', on); $('#grip')?.setAttribute('aria-label', on ? '收起選單' : '顯示選單');
+  if (on) navTimer = setTimeout(() => navOpen(false), 4000);
+}
 function drawNav(cur, playing = false) {
   nav.hidden = cur === null;
   document.body.classList.toggle('playing', playing);
-  nav.innerHTML = TABS.map(([p, i, l, c]) => `<a href="#/${p}" aria-label="${l}" style="--c:var(${c})" ${p === cur ? 'aria-current="page"' : ''}>${icon(i, 32)}</a>`).join('');
+  const mini = playing && store.navHide;
+  clearTimeout(navTimer); nav.className = mini ? 'mini' : '';
+  const links = TABS.map(([p, i, l, c]) => `<a href="#/${p}" aria-label="${l}" style="--c:var(${c})" ${p === cur ? 'aria-current="page"' : ''}>${icon(i, 32)}</a>`).join('');
+  nav.innerHTML = mini ? `<button id="grip" aria-expanded="false" aria-controls="navl" aria-label="顯示選單"><i></i></button><div id="navl">${links}</div>` : links;
+  if (!mini) return;
+  const g = $('#grip'); let y0 = null, swiped = false;
+  g.onclick = () => { if (swiped) { swiped = false; return; } navOpen(!nav.classList.contains('open')); };
+  g.onpointerdown = e => { y0 = e.clientY; swiped = false; };
+  g.onpointermove = e => { if (y0 !== null && y0 - e.clientY > 12) { y0 = null; swiped = true; navOpen(true); } };
+  g.onpointerup = g.onpointercancel = () => { y0 = null; };
+  $('#navl').onpointerdown = () => navOpen(true); // 在選單上操作就重新計時
 }
+document.addEventListener('pointerdown', e => { if (nav.classList.contains('open') && !nav.contains(e.target)) navOpen(false); });
 const latestBatch = () => D.songs.reduce((m, s) => (s.added > m ? s.added : m), '');
 const songCard = s => `<a class="card song" href="#/song/${s.id}">${isNew(s, Date.now(), undefined, latestBatch()) ? '<span class="new">NEW</span>' : ''}<img src="${thumb(s)}" alt="" loading="lazy"><div><b>${esc(s.title)}</b><span class="muted t">${esc(s.artist)} · ${esc(s.level)}</span><p>${esc(s.note)}</p></div></a>`;
 /** 今天、昨天、12/1、2025/12/1 */
@@ -228,9 +246,11 @@ function me() {
   app.innerHTML = `<div class="page"><div class="row brand"><img src="img/walk-1.webp" alt=""><div><h1>個人中心</h1><a class="muted" href="#/history">練過 ${n} 首，看練習紀錄</a></div></div>
   ${stats()}
   <div class="card"><p>單字和筆記只存在這支手機的瀏覽器裡。</p><p class="muted">太久沒開，iPhone 可能會清掉。請把網站「加入主畫面」，也可以偶爾備份。</p></div>
+  <div class="card row"><div class="grow"><p>播放時收起導航列</p><p class="muted">播放頁底部只留一條把手，點一下或往上滑就會出現。</p></div><button class="pill" id="nh" role="switch" aria-checked="${store.navHide}">${store.navHide ? '開' : '關'}</button></div>
   <div class="tags"><button class="pill" id="ex">備份成檔案</button><button class="pill" id="csv">單字匯出 CSV</button><label class="pill" tabindex="0">從備份還原<input type="file" id="im" accept="application/json,.json" class="back"></label></div>
   ${sec('關於網站開發者')}${aboutMe()}
   <div class="card"><p>資料來源</p><p class="muted">影片與字幕由 YouTube 播放。這裡不提供整首歌詞；歌曲與字幕的權利屬於原作者。介面字型：縫合像素字體（SIL OFL 1.1）。</p></div></div>`;
+  $('#nh').onclick = e => { store.navHide = !store.navHide; e.currentTarget.setAttribute('aria-checked', store.navHide); e.currentTarget.textContent = store.navHide ? '開' : '關'; };
   $('#ex').onclick = () => download(store.export(), 'SlimeBooth-backup.json', 'application/json');
   $('#csv').onclick = () => {
     const rows = store.saved().map(r => ({ ...r, ...meta(r.w), song: songById[r.song]?.title || '' }));
