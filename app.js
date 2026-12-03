@@ -105,7 +105,9 @@ function songs() {
       && (!q || [s.title, s.artist, s.note, ...s.tags, ...songWords(s).flatMap(w => [w, meta(w).zh])].some(x => x.toLowerCase().includes(q))));
     setQueue(shown);
     $('#sr').innerHTML = shown.map(songCard).join('') || empty(my ? '這個歌單還是空的。到歌曲頁按「加入我的歌單」。' : '找不到符合的歌。');
-    $('#mine').innerHTML = my ? '<button class="pill" id="sh">分享</button><button class="pill" id="rn">改名</button><button class="pill" id="rm">刪除歌單</button>' : '';
+    const series = D.lists?.[find.list];
+    $('#mine').innerHTML = my ? '<button class="pill" id="sh">分享</button><button class="pill" id="rn">改名</button><button class="pill" id="rm">刪除歌單</button>' : series ? '<button class="pill" id="sh">分享這個歌單</button>' : '';
+    if (series) $('#sh').onclick = () => shareLink(`p/${series}.html`, `${find.list}｜Slime Booth 歌單`);
     if (!my) return;
     $('#sh').onclick = () => shareList(my);
     $('#rn').onclick = () => nameSheet('歌單改名', my.name, name => { store.renameList(my.id, name); songs(); });
@@ -149,13 +151,14 @@ function songPage(id) {
   drawNav('songs');
   const ws = songWords(s);
   app.innerHTML = `<div class="page"><img src="${thumb(s)}" alt="" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;background:var(--soft)">
-  <div><h1 class="ko">${esc(s.title)}</h1><span class="muted">${esc(s.artist)}</span></div><p>${esc(s.note)}</p>
+  <div class="row"><div class="grow"><h1 class="ko">${esc(s.title)}</h1><span class="muted">${esc(s.artist)}</span></div><button class="pill" id="shs">分享</button></div><p>${esc(s.note)}</p>
   <div class="tags"><span class="tag">${esc(s.level)}</span>${s.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
   <div class="two2"><a class="pill on" href="#/play/${s.id}">${icon('Play', 12)}開始練</a><button class="pill" id="al">${icon('Plus', 12)}加入我的歌單</button></div>
   ${sec(`這首歌的單字（${ws.length}）`)}${ws.map(w => wordRow(w, '', s)).join('')}</div>`;
   bindWords(s.id, () => songPage(id));
   if (!queue.includes(id)) setQueue(D.songs);
   $('#al').onclick = () => listSheet(id);
+  $('#shs').onclick = () => shareLink(`s/${s.id}.html`, `${s.title}｜Slime Booth`);
 }
 
 /** 把歌加進或移出我的歌單，也可以新建。 */
@@ -455,6 +458,12 @@ function play(id, start) {
   leave = () => { dead = true; clearInterval(tick); removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onVisible); awake(false); try { yt?.destroy(); } catch { /* 已經移除 */ } };
 }
 
+/** 分享歌曲或系列歌單：用 s/、p/ 的分享頁網址，貼到 Threads、LINE 會出現對應的預覽圖。 */
+async function shareLink(path, title) {
+  const url = new URL(path, location.href.split('#')[0]).href;
+  if (navigator.share) { try { await navigator.share({ title, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  copy(url, '已複製連結');
+}
 async function shareList(l) {
   if (!l.songs.length) return toast('歌單是空的，先加幾首歌');
   const url = location.href.split('#')[0] + shareHash(l);
@@ -476,7 +485,7 @@ function go(h) { if (location.hash === h) route(); else location.hash = h; }
 function route() {
   leave?.(); leave = null; sheetClose = null; closeSheet();
   const [p, a, b] = location.hash.replace(/^#\/?/, '').split('/');
-  ({ '': home, songs: () => { if (a === 'new') { find.list = 'new'; find.q = ''; find.tag = ''; } songs(); }, words, me, review: reviewPage, song: () => songPage(a), history, share: () => sharePage(a, b), theme: () => themePage(a), play: () => play(a, b === undefined ? null : Number(b)) }[p] || home)();
+  ({ '': home, songs: () => { if (a === 'new' || (a === 'list' && b)) { find.list = a === 'new' ? 'new' : decodeURIComponent(b); find.q = ''; find.tag = ''; } songs(); }, words, me, review: reviewPage, song: () => songPage(a), history, share: () => sharePage(a, b), theme: () => themePage(a), play: () => play(a, b === undefined ? null : Number(b)) }[p] || home)();
   scrollTo(0, 0);
 }
 try {
