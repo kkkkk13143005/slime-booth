@@ -151,13 +151,14 @@ function songPage(id) {
   drawNav('songs');
   const ws = songWords(s);
   app.innerHTML = `<div class="page"><img src="${thumb(s)}" alt="" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;background:var(--soft)">
-  <div class="row"><div class="grow"><h1 class="ko">${esc(s.title)}</h1><span class="muted">${esc(s.artist)}</span></div><button class="ib" id="shs" aria-label="分享這首歌">${icon('Share', 20)}</button></div><p>${esc(s.note)}</p>
+  <div class="row"><div class="grow"><h1 class="ko">${esc(s.title)}</h1><span class="muted">${esc(s.artist)}</span></div><button class="ib" id="lyr" aria-label="查歌詞">${icon('Lyrics', 20)}</button><button class="ib" id="shs" aria-label="分享這首歌">${icon('Share', 20)}</button></div><p>${esc(s.note)}</p>
   <div class="tags"><span class="tag">${esc(s.level)}</span>${s.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
   <div class="two2"><a class="pill on" href="#/play/${s.id}">${icon('Play', 12)}開始練</a><button class="pill" id="al">${icon('Plus', 12)}加入我的歌單</button></div>
   ${sec(`這首歌的單字（${ws.length}）`)}${ws.map(w => wordRow(w, '', s)).join('')}</div>`;
   bindWords(s.id, () => songPage(id));
   if (!queue.includes(id)) setQueue(D.songs);
   $('#al').onclick = () => listSheet(id);
+  $('#lyr').onclick = () => { openSheet(`<div class="row"><h1 class="grow">查歌詞</h1><button class="x" aria-label="關閉">${icon('Close', 18)}</button></div>${lyricLinks(s)}<p class="muted">會開新分頁搜尋，網站本身不放歌詞。</p>`); };
   $('#shs').onclick = () => shareLink(`s/${s.id}.html`, `${s.title}｜Slime Booth`);
 }
 
@@ -375,7 +376,7 @@ function play(id, start) {
   $('#kv').onclick = e => { speed = (speed + 1) % SPEEDS.length; yt?.setPlaybackRate(SPEEDS[speed]); e.currentTarget.textContent = SPEEDS[speed] + 'x'; e.currentTarget.setAttribute('aria-pressed', speed > 0); };
   $('#kl').onclick = e => { all = !all; e.currentTarget.setAttribute('aria-pressed', all); draw(true); };
   $('#kn').onclick = () => {
-    openSheet(`<div class="row"><h1 class="grow">歌曲筆記</h1><button class="x" aria-label="關閉">${icon('Close', 18)}</button></div><textarea style="min-height:160px" placeholder="寫下這首歌想記住的地方…" aria-label="歌曲筆記">${esc(store.song(s.id).memo)}</textarea><p class="muted">會自動存檔。</p>`);
+    openSheet(`<div class="row"><h1 class="grow">歌曲筆記</h1><button class="x" aria-label="關閉">${icon('Close', 18)}</button></div>${lyricLinks(s)}<textarea style="min-height:160px" placeholder="寫下這首歌想記住的地方…" aria-label="歌曲筆記">${esc(store.song(s.id).memo)}</textarea><p class="muted">會自動存檔。</p>`);
     $('textarea', sheet).oninput = ev => store.setSong(s.id, { memo: ev.target.value });
   };
   $('#kr').onclick = () => { loop.toggleOne(cur()); draw(true); };
@@ -458,6 +459,13 @@ function play(id, start) {
   leave = () => { dead = true; clearInterval(tick); removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onVisible); awake(false); try { yt?.destroy(); } catch { /* 已經移除 */ } };
 }
 
+/** 查歌詞：網站不存歌詞，只開 Naver（韓文歌詞）和 Google（中文翻譯）的搜尋結果，一律開新分頁。 */
+function lyricLinks(s) {
+  const ko = x => x.split(' (')[0];
+  const naver = 'https://search.naver.com/search.naver?query=' + encodeURIComponent(`${ko(s.artist)} ${ko(s.title)} 가사`);
+  const google = 'https://www.google.com/search?q=' + encodeURIComponent(`${s.title} ${s.artist} 中字 歌詞`);
+  return `<div class="two2"><a class="pill" href="${naver}" target="_blank" rel="noopener">韓文歌詞（Naver）</a><a class="pill" href="${google}" target="_blank" rel="noopener">中文翻譯（Google）</a></div>`;
+}
 /** 分享歌曲或系列歌單：用 s/、p/ 的分享頁網址，貼到 Threads、LINE 會出現對應的預覽圖。 */
 async function shareLink(path, title) {
   const url = new URL(path, location.href.split('#')[0]).href;
