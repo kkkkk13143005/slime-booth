@@ -1,4 +1,5 @@
 import { indexAt, seekTarget, repeatJump, Loop, Store, Review, END_MODES, nextIn, streak, shareHash, parseShare, wordsCsv, byNewest, isNew, NEW_LIST_DAYS } from './core.js?v=723533f8';
+import { wordCard, songCard as songImage, share as shareImage } from './cards.js?v=fbe5dfce';
 import { icon } from './icons.js?v=02d74f3e';
 
 /** 首頁夯歌榜用的歌單名稱（songs-src 的 playlist）。 */
@@ -161,7 +162,11 @@ function songPage(id) {
   if (!queue.includes(id)) setQueue(D.songs);
   $('#al').onclick = () => listSheet(id);
   $('#lyr').onclick = () => { openSheet(`<div class="row"><h1 class="grow">查歌詞</h1><button class="x" aria-label="關閉">${icon('Close', 18)}</button></div>${lyricLinks(s)}<p class="muted">會開新分頁搜尋，網站本身不放歌詞。</p>`); };
-  $('#shs').onclick = () => shareLink(`s/${s.id}.html`, `${s.title}｜Slime Booth`);
+  $('#shs').onclick = () => {
+    openSheet(`<div class="row"><h1 class="grow">分享</h1><button class="x" aria-label="關閉">${icon('Close', 18)}</button></div><div class="two2"><button class="pill" id="sl1">分享連結</button><button class="pill on" id="sl2">分享單字卡</button></div><p class="muted">單字卡是一張圖，可以存到相簿或直接發限動。</p>`);
+    $('#sl1').onclick = () => { closeSheet(); shareLink(`s/${s.id}.html`, `${s.title}｜Slime Booth`); };
+    $('#sl2').onclick = () => cardSheet(() => songImage(s, s.keys.map(k => k.title), pickTen(s)), `SlimeBooth-${s.id}.png`, `${s.title}｜Slime Booth`);
+  };
 }
 
 /** 把歌加進或移出我的歌單，也可以新建。 */
@@ -190,11 +195,21 @@ let query = '', wordsTab = 'words'; // 分頁只在這次開網站時記住，�
 function words() {
   drawNav('words');
   const all = store.saved(), notes = wordsTab === 'notes';
-  app.innerHTML = `<div class="page"><div class="row"><h1 class="grow">單字本</h1>${!notes && all.length ? '<button class="pill on" id="rv">開始複習</button>' : ''}</div>
+  app.innerHTML = `<div class="page"><div class="row"><h1 class="grow">單字本</h1>${!notes && all.length ? '<button class="pill" id="wc">圖卡</button><button class="pill on" id="rv">開始複習</button>' : ''}</div>
   <div class="seg" role="tablist" aria-label="單字本分頁"><button role="tab" data-t="words" aria-selected="${!notes}">單字</button><button role="tab" data-t="notes" aria-selected="${notes}">歌曲筆記</button></div>
   <label class="search">${icon('Search', 16)}<input type="search" placeholder="${notes ? '搜尋歌名、歌手或筆記' : '搜尋單字、意思或筆記'}" aria-label="${notes ? '搜尋歌曲筆記' : '搜尋單字'}" value="${esc(query)}"></label><div id="wl" class="stack"></div></div>`;
   app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { if (wordsTab !== b.dataset.t) { wordsTab = b.dataset.t; words(); } });
   if ($('#rv')) $('#rv').onclick = () => startReview(store.saved());
+  if ($('#wc')) $('#wc').onclick = () => {
+    const pick = new Set();
+    openSheet(`<div class="row"><h1 class="grow">做成單字卡</h1><button class="x" aria-label="關閉">${icon('Close', 18)}</button></div><p class="muted">選 1 到 6 個字，做成一張可以存圖、發限動的單字卡。</p><div class="tags" id="wcl">${store.saved().map(r => `<button class="pill" aria-pressed="false" data-w="${esc(r.w)}">${esc(r.w)}</button>`).join('')}</div><button class="pill on" id="wcm" style="justify-self:center" disabled>做成圖卡</button>`);
+    sheet.querySelectorAll('#wcl [data-w]').forEach(b => b.onclick = () => {
+      const w = b.dataset.w;
+      if (pick.has(w)) pick.delete(w); else if (pick.size < 6) pick.add(w); else return toast('最多 6 個字');
+      b.setAttribute('aria-pressed', pick.has(w)); $('#wcm').disabled = !pick.size;
+    });
+    $('#wcm').onclick = () => cardSheet(() => wordCard([...pick].map(w => { const r = store.word(w), m = meta(w); return { w, zh: m.zh, pos: m.pos, note: r?.note || '', song: songById[r?.song]?.title || '' }; })), 'SlimeBooth-words.png', '我的單字卡｜Slime Booth');
+  };
   const list = () => {
     const q = query.trim().toLowerCase();
     if (notes) {
@@ -605,6 +620,25 @@ function lyricLinks(s) {
   const naver = 'https://search.naver.com/search.naver?query=' + encodeURIComponent(`${ko(s.artist)} ${ko(s.title)} 가사`);
   const google = 'https://www.google.com/search?q=' + encodeURIComponent(`${s.title} ${s.artist} 中字 歌詞`);
   return `<div class="two2"><a class="pill" href="${naver}" target="_blank" rel="noopener">韓文歌詞（Naver）</a><a class="pill" href="${google}" target="_blank" rel="noopener">中文翻譯（Google）</a></div>`;
+}
+/** 畫圖卡並顯示預覽，按「存圖／分享」才真的分享（手機要求在點擊當下觸發）。 */
+async function cardSheet(make, name, title) {
+  openSheet(`<div class="row"><h1 class="grow">單字卡</h1><button class="x" aria-label="關閉">${icon('Close', 18)}</button></div><p class="muted">畫圖中…</p>`);
+  const c = await make();
+  openSheet(`<div class="row"><h1 class="grow">單字卡</h1><button class="x" aria-label="關閉">${icon('Close', 18)}</button></div><img class="card-preview" alt="單字卡預覽" src="${c.toDataURL('image/png')}"><button class="pill on" id="sv1" style="justify-self:center">存圖／分享</button>`);
+  $('#sv1').onclick = async () => { const r = await shareImage(c, name, title); if (r === 'saved') toast('已存成圖片'); };
+}
+/** 歌曲單字卡的 10 個字：不重複副歌重點；敘述提到的字優先，再補「不太基本」的字（太常見的跳過），難易各半。 */
+function pickTen(s) {
+  const n = D.songs.length, freq = w => D.songs.filter(x => x.lines.some(l => l.w.includes(w))).length;
+  const keyText = s.keys.map(k => k.title).join(' ');
+  const ws = songWords(s).filter(w => !keyText.includes(w));
+  const first = ws.filter(w => meta(w, s).zh.split(/[、；（]/).some(g => g.length >= 2 && s.note.includes(g)));
+  const rest = ws.filter(w => !first.includes(w) && freq(w) <= n * 0.06).sort((a, b) => freq(a) - freq(b));
+  const hard = rest.slice(0, Math.ceil(rest.length / 2)), mid = rest.slice(Math.ceil(rest.length / 2));
+  const mix = []; for (let k = 0; k < Math.max(hard.length, mid.length); k++) mix.push(hard[k], mid[k]);
+  const fill = ws.filter(w => !w.startsWith('-')).sort((a, b) => freq(a) - freq(b)); // 字不夠時，從比較少見的補
+  return [...new Set([...first, ...mix.filter(Boolean), ...fill])].slice(0, 10).map(w => ({ w, zh: meta(w, s).zh }));
 }
 /** 分享歌曲或系列歌單：用 s/、p/ 的分享頁網址，貼到 Threads、LINE 會出現對應的預覽圖。 */
 async function shareLink(path, title) {

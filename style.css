@@ -167,3 +167,6 @@ details[open]>summary .chev{transform:rotate(180deg)}
 .sub-body{display:grid;gap:12px;padding-bottom:14px}
 .fold .guide h2.step,.fold h2.step{margin-top:4px}
 @media(prefers-reduced-motion:reduce){.chev{transition:none}}
+
+.card-preview{width:100%;max-width:300px;justify-self:center;border-radius:12px;box-shadow:0 4px 14px #0003}
+.pill:disabled{opacity:.4}
