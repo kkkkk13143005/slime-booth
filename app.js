@@ -195,7 +195,7 @@ let query = '', wordsTab = 'words'; // 分頁只在這次開網站時記住，�
 function words() {
   drawNav('words');
   const all = store.saved(), notes = wordsTab === 'notes';
-  app.innerHTML = `<div class="page"><div class="row"><h1 class="grow">單字本</h1>${!notes && all.length ? '<button class="pill" id="wc">圖卡</button><button class="pill on" id="rv">開始複習</button>' : ''}</div>
+  app.innerHTML = `<div class="page"><div class="row"><h1 class="grow">單字本</h1>${!notes && all.length ? '<button class="pill" id="wc">存成單字卡</button><button class="pill on" id="rv">開始複習</button>' : ''}</div>
   <div class="seg" role="tablist" aria-label="單字本分頁"><button role="tab" data-t="words" aria-selected="${!notes}">單字</button><button role="tab" data-t="notes" aria-selected="${notes}">歌曲筆記</button></div>
   <label class="search">${icon('Search', 16)}<input type="search" placeholder="${notes ? '搜尋歌名、歌手或筆記' : '搜尋單字、意思或筆記'}" aria-label="${notes ? '搜尋歌曲筆記' : '搜尋單字'}" value="${esc(query)}"></label><div id="wl" class="stack"></div></div>`;
   app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { if (wordsTab !== b.dataset.t) { wordsTab = b.dataset.t; words(); } });
