@@ -2,9 +2,9 @@ import { indexAt, seekTarget, repeatJump, Loop, Store, Review, END_MODES, nextIn
 import { wordCard, songCard as songImage, share as shareImage } from './cards.js?v=fbe5dfce';
 import { icon } from './icons.js?v=7b5bf5d7';
 
-/** 首頁夯歌榜用的歌單名稱（songs-src 的 playlist）。 */
+/** 首頁「韓國人最近聽什麼？」用的歌單名稱（songs-src 的 playlist）。 */
 const HOT = '2026年K歌熱門';
-/** 「播下一首」照的清單：最後看過的歌單頁（夯歌榜、篩選結果、我的歌單、主題、紀錄）。 */
+/** 「播下一首」照的清單：最後看過的歌單頁（韓國人最近聽什麼、篩選結果、我的歌單、主題、紀錄）。 */
 let queue = [];
 const setQueue = list => { queue = list.map(s => s.id); };
 let autoplayNext = false;
@@ -81,7 +81,7 @@ function home() {
   <p class="tagline">聽歌培養「外語耳」，選首喜歡的歌，增加多看到韓文單字的機會，開心地與韓文培養感情吧！</p></header>
   ${store.guideSeen ? '' : `<div class="card row first"><img src="img/walk-1.webp" alt=""><a class="grow" href="#/guide"><b>第一次來？</b><br><span class="muted">看看怎麼用 ›</span></a><button class="x" id="gx" aria-label="不再顯示">${icon('Close', 14)}</button></div>`}
   ${sec('新進歌曲', '#/songs/new')}<div class="hs">${byNewest(D.songs).slice(0, 10).map(songCard).join('')}</div>
-  ${(setQueue(D.songs.filter(s => s.playlist === HOT)), '')}${sec('夯歌榜', '#/songs')}<div class="hs">${D.songs.filter(s => s.playlist === HOT).map(songCard).join('')}</div>
+  ${(setQueue(D.songs.filter(s => s.playlist === HOT)), '')}${sec('韓國人最近聽什麼？', '#/songs')}<div class="hs">${D.songs.filter(s => s.playlist === HOT).map(songCard).join('')}</div>
   ${sec('主題單字推薦')}<div class="hs">${D.themes.map(t => `<a class="card theme" href="#/theme/${t.id}"><span>${esc(t.title)}</span><span class="ko">${esc(t.words.slice(0, 3).join('、'))}</span><span class="muted">${esc(t.note)}</span></a>`).join('')}</div>
   ${last ? sec('繼續練') + `<a class="card song" href="#/play/${last.id}/${Math.max(0, store.song(last.id).line)}"><img src="${thumb(last)}" alt=""><div><b>${esc(last.title)}</b><span class="muted t">${esc(last.artist)} · 從第 ${Math.max(0, store.song(last.id).line) + 1} 句繼續</span></div></a>` + sec('練習紀錄', '#/history') + `<div class="hs">${recent.slice(0, 6).map(histCard).join('')}</div>` : ''}
   ${sec('單字本', '#/words')}<div class="card row">${words.length ? `<a class="grow" href="#/words">存了 ${words.length} 個單字<br><span class="muted">${unsure ? `${unsure} 個還不熟` : '全部記得了'}</span></a><button class="pill on" id="rv">開始複習</button>` : '<span class="muted">練歌時在單字卡上點兩下，單字就會收到這裡。</span>'}</div>
