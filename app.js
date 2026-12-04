@@ -400,6 +400,7 @@ function guide() {
   </div></details>
   <details class="sub"><summary>記得偶爾備份<i class="chev"></i></summary><div class="sub-body">
   <p>單字和筆記只存在這支手機的瀏覽器裡。換手機前，先到個人中心「備份成檔案」，到新手機再「從備份還原」。</p>
+  <p class="muted">本站用不含個人資料的匿名統計，只看有多少人來、看了哪些頁面，讀不到你的單字和筆記。</p>
   ${shot('tip-backup', '個人中心截圖', [[1, 5, 63.5]])}
 
   </div></details>
