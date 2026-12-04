@@ -1,6 +1,6 @@
 import { indexAt, seekTarget, repeatJump, Loop, Store, Review, END_MODES, nextIn, streak, shareHash, parseShare, wordsCsv, byNewest, isNew, NEW_LIST_DAYS } from './core.js?v=723533f8';
 import { wordCard, songCard as songImage, share as shareImage } from './cards.js?v=fbe5dfce';
-import { icon } from './icons.js?v=02d74f3e';
+import { icon } from './icons.js?v=7b5bf5d7';
 
 /** 首頁夯歌榜用的歌單名稱（songs-src 的 playlist）。 */
 const HOT = '2026年K歌熱門';
@@ -195,8 +195,7 @@ let query = '', wordsTab = 'words'; // 分頁只在這次開網站時記住，�
 function words() {
   drawNav('words');
   const all = store.saved(), notes = wordsTab === 'notes';
-  app.innerHTML = `<div class="page"><div class="row"><h1 class="grow">單字本</h1>${!notes && all.length ? '<button class="pill on" id="rv">開始複習</button>' : ''}</div>
-  ${!notes && all.length ? '<div class="tags"><button class="pill" id="wc">存成單字卡</button><button class="pill" id="wcsv">匯出 CSV</button></div>' : ''}
+  app.innerHTML = `<div class="page"><div class="row"><h1 class="grow">單字本</h1>${!notes && all.length ? `<button class="ib" id="wc" aria-label="存成單字卡">${icon('Picture', 20)}</button><button class="ib" id="wcsv" aria-label="匯出 CSV">${icon('Download', 20)}</button><button class="pill on" id="rv">開始複習</button>` : ''}</div>
   <div class="seg" role="tablist" aria-label="單字本分頁"><button role="tab" data-t="words" aria-selected="${!notes}">單字</button><button role="tab" data-t="notes" aria-selected="${notes}">歌曲筆記</button></div>
   <label class="search">${icon('Search', 16)}<input type="search" placeholder="${notes ? '搜尋歌名、歌手或筆記' : '搜尋單字、意思或筆記'}" aria-label="${notes ? '搜尋歌曲筆記' : '搜尋單字'}" value="${esc(query)}"></label><div id="wl" class="stack"></div></div>`;
   app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { if (wordsTab !== b.dataset.t) { wordsTab = b.dataset.t; words(); } });
@@ -286,16 +285,11 @@ function me() {
   <a class="card row guide-link" href="#/guide"><img src="img/walk-1.webp" alt=""><span class="grow"><b>使用說明</b><br><span class="muted">看圖學會怎麼練、怎麼記</span></span>${icon('Arrow', 12)}</a>
   <div class="card"><p>單字和筆記只存在這支手機的瀏覽器裡。</p><p class="muted">太久沒開，iPhone 可能會清掉。請把網站「加入主畫面」，也可以偶爾備份。</p></div>
   <div class="card row"><div class="grow"><p>播放時收起導航列</p><p class="muted">播放頁底部只留一條把手，點一下或往上滑就會出現。</p></div><button class="pill" id="nh" role="switch" aria-checked="${store.navHide}">${store.navHide ? '開' : '關'}</button></div>
-  <div class="tags"><button class="pill" id="ex">備份成檔案</button><button class="pill" id="csv">單字匯出 CSV</button><label class="pill" tabindex="0">從備份還原<input type="file" id="im" accept="application/json,.json" class="back"></label></div>
+  <div class="tags"><button class="pill" id="ex">備份成檔案</button><label class="pill" tabindex="0">從備份還原<input type="file" id="im" accept="application/json,.json" class="back"></label></div>
   ${sec('關於網站開發者')}${aboutMe()}
   <div class="card"><p>資料來源</p><p class="muted">影片與字幕由 YouTube 播放。這裡不提供整首歌詞；歌曲與字幕的權利屬於原作者。介面字型：縫合像素字體（SIL OFL 1.1）。</p></div></div>`;
   $('#nh').onclick = e => { store.navHide = !store.navHide; e.currentTarget.setAttribute('aria-checked', store.navHide); e.currentTarget.textContent = store.navHide ? '開' : '關'; };
   $('#ex').onclick = () => download(store.export(), 'SlimeBooth-backup.json', 'application/json');
-  $('#csv').onclick = () => {
-    const rows = store.saved().map(r => ({ ...r, ...meta(r.w), song: songById[r.song]?.title || '' }));
-    if (!rows.length) return toast('單字本還是空的');
-    download(wordsCsv(rows), 'SlimeBooth-words.csv', 'text/csv');
-  };
   $('#im').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     try { const c = store.import(await f.text()); me(); toast(`已還原 ${c} 個單字`); } catch { toast('這個檔案不是 Slime Booth 的備份'); }
