@@ -163,7 +163,7 @@ function songPage(id) {
   $('#al').onclick = () => listSheet(id);
   $('#lyr').onclick = () => { openSheet(`<div class="row"><h1 class="grow">查歌詞</h1><button class="x" aria-label="關閉">${icon('Close', 18)}</button></div>${lyricLinks(s)}<p class="muted">會開新分頁搜尋，網站本身不放歌詞。</p>`); };
   $('#shs').onclick = () => {
-    openSheet(`<div class="row"><h1 class="grow">分享</h1><button class="x" aria-label="關閉">${icon('Close', 18)}</button></div><div class="two2"><button class="pill" id="sl1">分享連結</button><button class="pill on" id="sl2">分享單字卡</button></div><p class="muted">單字卡是一張圖，可以存到相簿或直接發限動。</p>`);
+    openSheet(`<div class="row"><h1 class="grow">分享與匯出</h1><button class="x" aria-label="關閉">${icon('Close', 18)}</button></div><div class="two2"><button class="pill" id="sl1">分享連結</button><button class="pill on" id="sl2">匯出單字卡</button></div><p class="muted">把重點單字卡存成圖，方便離線複習，也可以發限動分享唷！</p>`);
     $('#sl1').onclick = () => { closeSheet(); shareLink(`s/${s.id}.html`, `${s.title}｜Slime Booth`); };
     $('#sl2').onclick = () => cardSheet(() => songImage(s, s.keys.map(k => k.title), pickTen(s)), `SlimeBooth-${s.id}.png`, `${s.title}｜Slime Booth`);
   };
@@ -195,11 +195,13 @@ let query = '', wordsTab = 'words'; // 分頁只在這次開網站時記住，�
 function words() {
   drawNav('words');
   const all = store.saved(), notes = wordsTab === 'notes';
-  app.innerHTML = `<div class="page"><div class="row"><h1 class="grow">單字本</h1>${!notes && all.length ? '<button class="pill" id="wc">存成單字卡</button><button class="pill on" id="rv">開始複習</button>' : ''}</div>
+  app.innerHTML = `<div class="page"><div class="row"><h1 class="grow">單字本</h1>${!notes && all.length ? '<button class="pill on" id="rv">開始複習</button>' : ''}</div>
+  ${!notes && all.length ? '<div class="tags"><button class="pill" id="wc">存成單字卡</button><button class="pill" id="wcsv">匯出 CSV</button></div>' : ''}
   <div class="seg" role="tablist" aria-label="單字本分頁"><button role="tab" data-t="words" aria-selected="${!notes}">單字</button><button role="tab" data-t="notes" aria-selected="${notes}">歌曲筆記</button></div>
   <label class="search">${icon('Search', 16)}<input type="search" placeholder="${notes ? '搜尋歌名、歌手或筆記' : '搜尋單字、意思或筆記'}" aria-label="${notes ? '搜尋歌曲筆記' : '搜尋單字'}" value="${esc(query)}"></label><div id="wl" class="stack"></div></div>`;
   app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { if (wordsTab !== b.dataset.t) { wordsTab = b.dataset.t; words(); } });
   if ($('#rv')) $('#rv').onclick = () => startReview(store.saved());
+  if ($('#wcsv')) $('#wcsv').onclick = () => download(wordsCsv(store.saved().map(r => ({ ...r, ...meta(r.w), song: songById[r.song]?.title || '' }))), 'SlimeBooth-words.csv', 'text/csv');
   if ($('#wc')) $('#wc').onclick = () => {
     const pick = new Set();
     openSheet(`<div class="row"><h1 class="grow">做成單字卡</h1><button class="x" aria-label="關閉">${icon('Close', 18)}</button></div><p class="muted">選 1 到 6 個字，做成一張可以存圖、發限動的單字卡。</p><div class="tags" id="wcl">${store.saved().map(r => `<button class="pill" aria-pressed="false" data-w="${esc(r.w)}">${esc(r.w)}</button>`).join('')}</div><button class="pill on" id="wcm" style="justify-self:center" disabled>做成圖卡</button>`);
