@@ -120,7 +120,7 @@ function songs() {
     };
   };
   $('input').oninput = e => { find.q = e.target.value; list(); };
-  $('#sl').onchange = e => { find.list = e.target.value; list(); };
+  $('#sl').onchange = e => { find.list = e.target.value; list(); track(listPath(find.list)); };
   $('#sg').onchange = e => { find.tag = e.target.value; list(); };
   list();
 }
@@ -659,12 +659,42 @@ function sharePage(name, ids) {
   $('#keep').onclick = () => { const m = store.addSharedList(l.name, l.songs); find.list = 'my:' + m.id; find.q = ''; find.tag = ''; toast('已加入我的歌單'); go('#/songs'); };
 }
 
+// ---- 匿名統計 ----
+// Cloudflare 只看網址路徑，看不到 # 後面，所以每換一個畫面就用隱藏框載入對應的 t/ 小頁（只有正式網址才記）。
+// 從分享連結（s/、p/）進來的第一個畫面，改記那個分享頁，後台就看得出是分享來的。
+const TRACK = location.hostname === 'kkkkk13143005.github.io' || !!storage.getItem('cfTest');
+let lastTrack = '';
+function track(p) {
+  if (!TRACK || !p || p === lastTrack) return;
+  lastTrack = p;
+  const f = document.createElement('iframe');
+  f.hidden = true; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true');
+  // 先放空白框再用 replace 載入：不會在「上一頁」的紀錄裡多一筆
+  document.body.append(f); f.contentWindow.location.replace(new URL(p, location.href).href); setTimeout(() => f.remove(), 15000);
+}
+function listPath(l) {
+  if (!l) return 't/songs.html';
+  if (l === 'new') return 't/list/new.html';
+  if (l.startsWith('my:')) return 't/list/mine.html';
+  return D.lists?.[l] ? `t/list/${D.lists[l]}.html` : 't/songs.html';
+}
+function trackRoute(p, a, b) {
+  let from = null; try { from = sessionStorage.getItem('slimeFrom'); sessionStorage.removeItem('slimeFrom'); } catch {}
+  if (from) return track(from);
+  const known = { '': 'home', words: 'words', me: 'me', review: 'review', guide: 'guide', history: 'history', share: 'share' };
+  if (p === 'song' || p === 'play') return track(songById[a] ? `t/song/${a}.html` : 't/home.html');
+  if (p === 'theme') return track(D.themes.some(t => t.id === a) ? `t/theme/${a}.html` : 't/home.html');
+  if (p === 'songs') return track(listPath(find.list));
+  track(`t/${known[p] || 'home'}.html`);
+}
+
 // ---- 路由 ----
 function go(h) { if (location.hash === h) route(); else location.hash = h; }
 function route() {
   leave?.(); leave = null; sheetClose = null; closeSheet();
   const [p, a, b] = location.hash.replace(/^#\/?/, '').split('/');
   ({ '': home, songs: () => { if (a === 'new' || (a === 'list' && b)) { find.list = a === 'new' ? 'new' : decodeURIComponent(b); find.q = ''; find.tag = ''; } songs(); }, words, me, review: reviewPage, guide, song: () => songPage(a), history, share: () => sharePage(a, b), theme: () => themePage(a), play: () => play(a, b === undefined ? null : Number(b)) }[p] || home)();
+  trackRoute(p, a, b);
   scrollTo(0, 0);
 }
 try {
