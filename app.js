@@ -282,6 +282,7 @@ function me() {
   const n = D.songs.filter(s => store.song(s.id).at).length;
   app.innerHTML = `<div class="page"><div class="row brand"><img src="img/walk-1.webp" alt=""><div><h1>個人中心</h1><a class="muted" href="#/history">練過 ${n} 首，看練習紀錄</a></div></div>
   ${stats()}
+  <div id="crowd">${crowdCard()}</div>
   <a class="card row guide-link" href="#/guide"><img src="img/walk-1.webp" alt=""><span class="grow"><b>使用說明</b><br><span class="muted">看圖學會怎麼練、怎麼記</span></span>${icon('Arrow', 12)}</a>
   <div class="card"><p>單字和筆記只存在這支手機的瀏覽器裡。</p><p class="muted">太久沒開，iPhone 可能會清掉。請把網站「加入主畫面」，也可以偶爾備份。</p></div>
   <div class="card row"><div class="grow"><p>播放時收起導航列</p><p class="muted">播放頁底部只留一條把手，點一下或往上滑就會出現。</p></div><button class="pill" id="nh" role="switch" aria-checked="${store.navHide}">${store.navHide ? '開' : '關'}</button></div>
@@ -688,6 +689,27 @@ function trackRoute(p, a, b) {
   track(`t/${known[p] || 'home'}.html`);
 }
 
+// ---- 一起變強的人次 ----
+// 計數器在 Cloudflare Worker（worker/），只記「今天幾支手機來過」，不收個人資料。
+// 同一個瀏覽器一天只算一次；只有正式網址會算進去，本機只讀數字。
+// 個人中心只顯示累積人次，破 100 才出現，避免一開始數字太小。
+const COUNTER = 'https://slime-booth-counter.slimebooth.workers.dev/visit', CROWD_MIN = 100;
+let crowd = null;
+function crowdCard() {
+  if (!crowd || crowd.total < CROWD_MIN) return '';
+  return `<div class="card crowd"><p>累積 <b>${crowd.total.toLocaleString('en-US')}</b> 人次一起變強了唷！</p></div>`;
+}
+function countVisit() {
+  const day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+  let isNew = false;
+  if (location.hostname === 'kkkkk13143005.github.io') {
+    try { isNew = storage.getItem('visitDay') !== day; if (isNew) storage.setItem('visitDay', day); } catch {}
+  }
+  fetch(COUNTER + (isNew ? '?new=1' : ''), { cache: 'no-store' }).then(r => r.json()).then(d => {
+    crowd = d; const el = document.getElementById('crowd'); if (el) el.innerHTML = crowdCard();
+  }).catch(() => {});
+}
+
 // ---- 路由 ----
 function go(h) { if (location.hash === h) route(); else location.hash = h; }
 function route() {
@@ -700,5 +722,5 @@ function route() {
 try {
   const res = await fetch('data/songs.json', { cache: 'no-cache' }); if (!res.ok) throw new Error(res.status);
   D = await res.json(); songById = Object.assign(Object.create(null), Object.fromEntries(D.songs.map(s => [s.id, s])));
-  addEventListener('hashchange', route); route();
+  addEventListener('hashchange', route); route(); countVisit();
 } catch { app.innerHTML = '<div class="page">載入失敗，請檢查網路後重新整理。</div>'; nav.hidden = true; }

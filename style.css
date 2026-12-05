@@ -170,3 +170,6 @@ details[open]>summary .chev{transform:rotate(180deg)}
 
 .card-preview{width:100%;max-width:300px;justify-self:center;border-radius:12px;box-shadow:0 4px 14px #0003}
 .pill:disabled{opacity:.4}
+
+/* 個人中心：累積人次 */
+.crowd p{margin:0;text-align:center}.crowd b{font-size:22px;line-height:1.2;margin:0 2px}
