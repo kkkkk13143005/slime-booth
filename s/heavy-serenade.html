@@ -5,18 +5,58 @@
 <link rel="canonical" href="https://slimebooth.com/s/heavy-serenade">
 <script>
 var P = location.pathname.replace(/^\/slime-booth\/?/, '').replace(/^index\.html$/, '').replace(/\.html$/, '');
-var rest = P + location.search + location.hash, u = "https://slimebooth.com/" + rest;
-try {
-  var d = localStorage.getItem('slimebooth');
-  if (d && !localStorage.getItem('slimeMoved')) {
-    localStorage.setItem('slimeMoved', '1');
-    u = "https://slimebooth.com/" + '#mig=' + encodeURIComponent(d) + '&to=' + encodeURIComponent(rest);
-  }
-} catch (e) {}
-location.replace(u);
+var rest = P + location.search + location.hash, u = "https://slimebooth.com/" + rest, D = null;
+try { D = localStorage.getItem('slimebooth'); } catch (e) {}
+if (navigator.standalone && D) {
+  // iPhone 主畫面：資料和 Safari、新圖示都分開存，自動搬不過去，所以停在這頁讓使用者存備份檔。
+  document.documentElement.className = 'ios';
+} else {
+  try {
+    if (D && !localStorage.getItem('slimeMoved')) {
+      localStorage.setItem('slimeMoved', '1');
+      u = "https://slimebooth.com/" + '#mig=' + encodeURIComponent(D) + '&to=' + encodeURIComponent(rest);
+    }
+  } catch (e) {}
+  location.replace(u);
+}
 </script>
 <noscript><meta http-equiv="refresh" content="0; url=https://slimebooth.com/s/heavy-serenade"></noscript>
-</head><body style="font-family:sans-serif;padding:2em;line-height:1.8">
+<style>body{font-family:-apple-system,sans-serif;padding:24px;line-height:1.8;background:#e8e8ea;color:#1a1a1a;max-width:520px;margin:auto}
+.ios-only{display:none}.ios .ios-only{display:block}.ios .plain{display:none}
+h1{font-size:22px;margin:0 0 8px}.card{background:#f6f6f6;border:1.5px solid #ccc;border-radius:16px;padding:14px 16px;margin:14px 0}
+button{font:inherit;font-weight:700;width:100%;padding:14px;border-radius:999px;border:2px solid #1a1a1a;background:#f2a38c;color:#1a1a1a;margin:6px 0}
+ol{padding-left:1.3em;margin:0}li{margin:6px 0}.muted{color:#666;font-size:15px}</style>
+</head><body>
+<div class="plain">
 <p>Slime Booth 聽歌學韓文搬家囉！</p>
 <p><a href="https://slimebooth.com/s/heavy-serenade">前往新網址 slimebooth.com</a></p>
+</div>
+<div class="ios-only">
+<h1>Slime Booth 搬家囉！</h1>
+<p>新網址是 <b>slimebooth.com</b>。iPhone 主畫面的資料沒辦法自動搬，請先把單字本存成備份檔帶走：</p>
+<div class="card"><b>這個圖示裡的資料</b><br><span id="cnt"></span></div>
+<button id="bk">① 儲存我的備份檔</button>
+<p class="muted">跳出選單後，選「儲存到檔案」。</p>
+<div id="st2" class="card"><b>存好之後：</b><ol>
+<li>打開 <b>Safari</b>，輸入 slimebooth.com → 分享 → 加入主畫面</li>
+<li>打開<b>新的</b>圖示 → 個人中心 →「從備份還原」→ 選剛剛存的檔案</li>
+<li>確認單字本都在，再刪掉這個舊圖示</li></ol></div>
+<p class="muted">⚠️ 還原成功前，先不要刪掉這個舊圖示，刪掉資料就會一起消失。</p>
+</div>
+<script>
+if (document.documentElement.className === 'ios') {
+var o = {}; try { o = JSON.parse(D) || {}; } catch (e) {}
+var c = function (x) { return x ? Object.keys(x).length : 0; };
+var notes = 0; for (var k in (o.songs || {})) if (o.songs[k] && (o.songs[k].memo || '').trim()) notes++;
+document.getElementById('cnt').textContent = '單字 ' + c(o.words) + ' 個、歌曲筆記 ' + notes + ' 則、歌單 ' + (o.lists || []).length + ' 個';
+document.getElementById('bk').onclick = function () {
+  o.app = 'SlimeBoothWeb'; o.version = 1;
+  var txt = JSON.stringify(o, null, 1), name = 'SlimeBooth-backup.json', f = null;
+  try { f = new File([txt], name, { type: 'application/json' }); } catch (e) {}
+  var ok = function () { document.getElementById('st2').className = 'on'; };
+  if (f && navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f] }).then(ok, function () {});
+  else { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(ok, 800); }
+};
+}
+</script>
 </body></html>
