@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>Slime Booth 搬家到 slimebooth.com</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="canonical" href="https://slimebooth.com/s/rich-man">
+<script>
+var P = location.pathname.replace(/^\/slime-booth\/?/, '').replace(/^index\.html$/, '').replace(/\.html$/, '');
+var rest = P + location.search + location.hash, u = "https://slimebooth.com/" + rest;
+try {
+  var d = localStorage.getItem('slimebooth');
+  if (d && !localStorage.getItem('slimeMoved')) {
+    localStorage.setItem('slimeMoved', '1');
+    u = "https://slimebooth.com/" + '#mig=' + encodeURIComponent(d) + '&to=' + encodeURIComponent(rest);
+  }
+} catch (e) {}
+location.replace(u);
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=https://slimebooth.com/s/rich-man"></noscript>
+</head><body style="font-family:sans-serif;padding:2em;line-height:1.8">
+<p>Slime Booth 聽歌學韓文搬家囉！</p>
+<p><a href="https://slimebooth.com/s/rich-man">前往新網址 slimebooth.com</a></p>
+</body></html>
